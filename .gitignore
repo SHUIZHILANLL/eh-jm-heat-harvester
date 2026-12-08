@@ -1,0 +1,50 @@
+# ===== 凭据（绝不能提交）=====
+cookies.txt
+cookies.txt.template
+secrets.local.txt
+sub_liangxin.txt
+sub_*.txt
+*secret*.txt
+*.token
+
+# ===== 代理实例（内含订阅凭据：uuid/password/secret）=====
+clash_run/
+clash_run2/
+clash_run3/
+
+# ===== 运行时数据 =====
+*.db
+*.db-wal
+*.db-shm
+logs/
+reports/
+progress.txt
+_live.html
+report.html
+report_eh.html
+report_jm.html
+nodes_pool*.json
+nodes_ok.json
+*.csv
+
+# ===== 大体积数据（按需自行下载）=====
+db.text.json
+
+# ===== Python =====
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ===== 临时修补脚本 =====
+_fix_report.py
+_add_jm_cover.py
+
+# ===== 编辑器/系统 =====
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Ŀ¼�����������������ű����Ǳ���Ŀ��
+_*.py
