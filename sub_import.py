@@ -20,7 +20,8 @@ RUN = os.path.join(HERE, "clash_run3")
 BASE_PORT = 7901
 MIXED = 7900
 CTRL = "127.0.0.1:9092"
-SECRET = "sub3"
+# API 密钥每次生成随机值，写入 clash_run3/secret.txt（已在 .gitignore 里排除）
+SECRET = __import__("secrets").token_hex(8)
 
 
 def decode_sub(path):
