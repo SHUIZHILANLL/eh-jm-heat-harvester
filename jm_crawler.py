@@ -30,6 +30,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "jm.db")
 PORTS = [7890, 7891, 7892, 7893, 7894]
 
+
+def _single_instance(name):
+    """文件锁保证单实例（已有同通道进程则退出）"""
+    import os as _os
+    _dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "logs")
+    _os.makedirs(_dir, exist_ok=True)
+    _f = open(_os.path.join(_dir, f"{name}.lock"), "a+")
+    try:
+        import msvcrt
+        msvcrt.locking(_f.fileno(), msvcrt.LK_NBLCK, 1)
+    except Exception:
+        print(f"[single-instance] {name} 已有实例，退出", flush=True)
+        raise SystemExit(0)
+    return _f
+
+
 DDL = """
 CREATE TABLE IF NOT EXISTS album(
   album_id INTEGER PRIMARY KEY, name TEXT, authors TEXT, tags TEXT,
@@ -278,6 +294,7 @@ def main():
     ap.add_argument("--no-collect", action="store_true")
     a = ap.parse_args()
 
+    _LOCK = _single_instance("jm_detail")
     con = connect(a.db)
 
     if not a.no_collect and (a.ranking or a.tag or a.filter):

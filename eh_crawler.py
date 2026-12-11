@@ -46,6 +46,22 @@ RATE_RE = re.compile(r'id="rating_label"[^>]*>\s*([\d.]+)')
 BAN_RE = re.compile(r"temporarily banned|excessive pageloads|banned due to|excessive request rate", re.I)
 EXCESS_RE = re.compile(r"Excessive request rate", re.I)
 
+
+def _single_instance(name):
+    """文件锁保证单实例：抢不到锁说明已有同通道进程在跑，直接退出"""
+    import os as _os
+    _dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "logs")
+    _os.makedirs(_dir, exist_ok=True)
+    _path = _os.path.join(_dir, f"{name}.lock")
+    _f = open(_path, "a+")
+    try:
+        import msvcrt
+        msvcrt.locking(_f.fileno(), msvcrt.LK_NBLCK, 1)
+    except Exception:
+        print(f"[single-instance] {name} 已有实例在跑，本进程退出", flush=True)
+        raise SystemExit(0)
+    return _f
+
 DDL = """
 CREATE TABLE IF NOT EXISTS gallery(
   gid INTEGER PRIMARY KEY, token TEXT, title TEXT, title_jpn TEXT,
@@ -82,29 +98,51 @@ class EH:
 # --------------------------------------------------------------------------
 
 class StaticPool:
-    """固定本地端口池：不切换 mihomo 节点，直接轮询这些端口（用于第二订阅的监听口）"""
+    """固定本地端口池 + 端口级拉黑
+
+    关键：某个端口的 IP 被封只影响它自己，其他端口继续用；
+    只有全部端口都被拉黑时才需要上层冷却。
+    """
+    DEAD_TTL = 900          # 单个端口拉黑 15 分钟
+
     def __init__(self, ports, log=print):
         self.ports = [int(x) for x in ports]
         self.i = 0
         self.segments = list(range(len(self.ports)))
         self.log = log
+        self.dead = {}          # port -> 解封时间戳
+        self.active = self.ports[0]
+
+    def _live(self):
+        now = time.time()
+        return [p for p in self.ports if self.dead.get(p, 0) <= now]
 
     @property
     def proxies(self):
-        # 每次请求轮换端口，避免单个 IP 独自承受全部列表请求
-        port = self.ports[self.i]
-        self.i = (self.i + 1) % len(self.ports)
-        p = f"http://127.0.0.1:{port}"
-        return {"http": p, "https": p}
+        live = self._live()
+        if not live:
+            live = self.ports          # 全死了也别返回空，让上层去冷却
+        port = live[self.i % len(live)]
+        self.i = (self.i + 1) % max(1, len(live))
+        self.active = port
+        pr = f"http://127.0.0.1:{port}"
+        return {"http": pr, "https": pr}
 
     def current(self):
-        return {"node": f"static:{self.ports[self.i]}"}
+        return {"node": f"static:{self.active}"}
+
+    def mark_dead_current(self):
+        """拉黑当前端口，返回剩余可用端口数"""
+        self.dead[self.active] = time.time() + self.DEAD_TTL
+        left = len(self._live())
+        self.log(f"[pool] 拉黑端口 {self.active}（15 分钟），剩余 {left}/{len(self.ports)} 可用")
+        return left
 
     def mark_dead(self, *a, **k):
-        pass
+        self.mark_dead_current()
 
     def rotate(self, reason=""):
-        self.i = (self.i + 1) % len(self.ports)
+        self.i = (self.i + 1) % max(1, len(self.ports))
         return True
 
     def switch_to(self, i):
@@ -139,12 +177,12 @@ class Fetcher:
             print(f"[cookie] 已载入 {len(self.s.cookies)} 项")
 
     def penalize(self):
-        """被封：先静默冷却，再把速率砍半（有下限）"""
+        """被封：先静默冷却，再把速率砍半（冷却封顶 10 分钟，速率下限 0.3）"""
         self.bans += 1
         old = self.rps
-        self.rps = max(self.min_rps, self.rps / 2.0)
+        self.rps = max(0.3, self.rps / 2.0)
         self.gap = 1.0 / self.rps
-        cd = min(self.cooldown * self.bans, 1800)
+        cd = min(self.cooldown * self.bans, 600)
         print(f"  [自适应] 第 {self.bans} 次被封：冷却 {cd}s，速率 {old:.2f} → {self.rps:.2f} rps", flush=True)
         time.sleep(cd)
 
@@ -377,9 +415,16 @@ def crawl(f: Fetcher, st: Store, pages=1, tags=None, max_detail=20, min_fav=0, k
                 f.pool.rotate("451")
                 continue
             except EH.Banned:
-                print(f"[BAN] {f.pool.current()['node']} 被 E-H 封")
+                node = f.pool.current()["node"]
+                print(f"[BAN] {node} 被 E-H 封", flush=True)
+                if hasattr(f.pool, "mark_dead_current"):
+                    left = f.pool.mark_dead_current()
+                    if left > 0:
+                        # 还有其他干净出口 → 不冷却，立刻换口重试
+                        f.pool.rotate("ban")
+                        continue
                 f.pool.mark_dead()
-                f.penalize()                 # 先冷却降速，再换段
+                f.penalize()                 # 全挂才冷却降速
                 if not f.pool.rotate("ban"):
                     return seen
                 continue
@@ -398,6 +443,13 @@ def crawl(f: Fetcher, st: Store, pages=1, tags=None, max_detail=20, min_fav=0, k
 
             hops += 1
             misses = 0
+            self_ok = globals().setdefault("_OK_HOPS", {"n": 0})
+            self_ok["n"] += 1
+            if self_ok["n"] % 200 == 0 and f.bans > 0:
+                f.bans = 0
+                f.rps = min(1.0, f.rps * 2)
+                f.gap = 1.0 / f.rps
+                print(f"  [自适应] 连续 200 跳正常，重置封禁计数，速率回到 {f.rps:.2f} rps", flush=True)
             print(f"[list] {tag or 'front'} hop{hops} cursor={cursor} → {len(pairs)} 条，next={nxt}")
             ts = int(time.time())
             for i in range(0, len(pairs), 25):
@@ -477,6 +529,7 @@ def main():
     ap.add_argument("--anon", action="store_true", help="不加载 cookies.txt（列表用匿名，避免账号多 IP 并发）")
     a = ap.parse_args()
 
+    _LOCK = _single_instance("eh_crawler")
     if a.smoke:
         a.pages, a.max_detail, a.top = 1, 3, 5
 

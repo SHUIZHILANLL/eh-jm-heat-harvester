@@ -24,6 +24,67 @@ CACHE = {}          # site -> (ts, bytes)
 TTL = 8.0           # 秒：同一份报表 8 秒内复用，避免每次刷新都重算
 
 
+MONITOR_HTML = """<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta http-equiv="refresh" content="5"><title>采集监控</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e13;color:#e6e6e6;
+font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+h1{font-size:17px;margin:0;padding:18px 24px 4px}
+.sub{color:#8b93a7;font-size:12px;padding:0 24px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:0 24px}
+.card{background:#141a24;border:1px solid #222b3a;border-radius:10px;padding:12px 14px}
+.card b{display:block;font-size:22px;color:#7ee2b8}
+.card span{color:#8b93a7;font-size:12px}
+.card.warn b{color:#ffb86b}
+h2{font-size:14px;color:#9fb3ff;margin:24px 24px 8px}
+table{width:calc(100% - 48px);margin:0 24px;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 9px;border-bottom:1px solid #1c2331;text-align:left}
+th{color:#8b93a7;font-weight:500;font-size:12px}
+.ok{color:#7ee2b8}.bad{color:#ff7a7a}.warnc{color:#ffb86b}
+pre{margin:8px 24px;color:#8b93a7;font-size:12px}
+</style></head><body>
+<h1>采集监控</h1><div class="sub">每 5 秒自动刷新 · 数据源 monitor.json</div>
+<div class="grid" id="kpi"></div>
+<h2>通道</h2><table id="lanes"></table>
+<h2>端口</h2><table id="ports"></table>
+<h2>事件</h2><table id="events"></table>
+<pre id="raw"></pre>
+<script>
+fetch('monitor.json?_=' + Date.now()).then(r => r.json()).then(d => {
+  const s = d.stats || {}, rt = d.rate_per_s || {};
+  const kpi = [
+    ['E-H 画廊', (s.eh_total||0).toLocaleString(), ''],
+    ['E-H 收藏数', (s.eh_favs||0).toLocaleString(), ''],
+    ['待补 favcount', (s.eh_pending||0).toLocaleString(), (s.eh_pending||0) > 3000 ? 'warn' : ''],
+    ['E-H 游标', s.eh_cursor || '-', ''],
+    ['JM 专辑', (s.jm_total||0).toLocaleString(), ''],
+    ['JM 有详情', (s.jm_detail||0).toLocaleString(), ''],
+    ['列表速率', (rt.eh_total||0).toFixed(1) + '/s', ''],
+    ['收藏速率', (rt.eh_favs||0).toFixed(1) + '/s', ''],
+  ];
+  document.getElementById('kpi').innerHTML = kpi.map(([k,v,c]) =>
+    `<div class="card ${c}"><b>${v}</b><span>${k}</span></div>`).join('');
+
+  document.getElementById('lanes').innerHTML =
+    '<tr><th>通道</th><th>说明</th><th>存活</th><th>重启次数</th></tr>' +
+    Object.entries(d.lanes||{}).map(([k,v]) =>
+      `<tr><td>${k}</td><td>${v.desc||''}</td><td class="${v.alive?'ok':'bad'}">${v.alive?'运行':'停止'}</td><td>${v.restarts}</td></tr>`).join('');
+
+  const ports = Object.entries(d.ports||{});
+  document.getElementById('ports').innerHTML = ports.length
+    ? '<tr><th>端口</th><th>状态</th></tr>' + ports.map(([p,v]) =>
+        `<tr><td>${p}</td><td class="${v==='ok'?'ok':'bad'}">${v}</td></tr>`).join('')
+    : '<tr><td colspan=2>尚未探测</td></tr>';
+
+  document.getElementById('events').innerHTML =
+    '<tr><th>时间</th><th>级别</th><th>事件</th></tr>' +
+    (d.events||[]).slice().reverse().map(e =>
+      `<tr><td>${(e.t||'').slice(11)}</td><td class="${e.level==='warn'?'warnc':'ok'}">${e.level}</td><td>${e.msg}</td></tr>`).join('');
+
+  document.getElementById('raw').textContent = '最后更新 ' + (d.updated||'') + ' · 轮次 ' + (d.round||0);
+}).catch(e => { document.getElementById('raw').textContent = '读取 monitor.json 失败: ' + e; });
+</script></body></html>"""
+
+
 def build(site="both", top=60):
     cache_key = (site, top)
     ts, data = CACHE.get(cache_key, (0, None))
@@ -60,6 +121,23 @@ def make_handler(args):
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             path = self.path.split("?")[0]
+            if path == "/monitor":
+                body = MONITOR_HTML.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == "/monitor.json":
+                p = os.path.join(HERE, "monitor.json")
+                body = open(p, "rb").read() if os.path.exists(p) else b"{}"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             site = args.site
             if path.startswith("/eh"):
                 site = "eh"
