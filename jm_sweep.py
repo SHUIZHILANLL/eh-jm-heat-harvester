@@ -28,6 +28,22 @@ SEED = [
 ]
 
 
+
+def _single_instance(name):
+    """文件锁保证单实例：抢不到锁说明已有同通道进程在跑，直接退出"""
+    import os as _os
+    _dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "logs")
+    _os.makedirs(_dir, exist_ok=True)
+    _path = _os.path.join(_dir, f"{name}.lock")
+    _f = open(_path, "a+")
+    try:
+        import msvcrt
+        msvcrt.locking(_f.fileno(), msvcrt.LK_NBLCK, 1)
+    except Exception:
+        print(f"[single-instance] {name} 已有实例在跑，本进程退出", flush=True)
+        raise SystemExit(0)
+    return _f
+
 def collect(cli, con, tags, pages, rps=1.5):
     total_new = 0
     known = {r[0] for r in con.execute("SELECT album_id FROM album")}
@@ -67,6 +83,7 @@ def main():
     ap.add_argument("--port", type=int, default=7890)
     a = ap.parse_args()
 
+    _LOCK = _single_instance("jm_sweep")
     con = connect("jm.db")
     if a.tags:
         tags = [t.strip() for t in a.tags.split(",") if t.strip()]

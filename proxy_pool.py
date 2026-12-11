@@ -59,7 +59,7 @@ def ensure_running(ctrl=DEF_CTRL, secret=None, log=print, quiet=False) -> bool:
     run = os.path.join(here, "clash_run")
     cfg = os.path.join(run, "config.yaml")
     exe_cands = [
-        r"C:\Program Files\Clash Verge\verge-mihomo.exe",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "eh-mihomo.exe"),
         os.path.join(run, "verge-mihomo.exe"),
         os.path.join(run, "mihomo.exe"),
     ]
