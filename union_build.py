@@ -42,6 +42,16 @@ def norm_title(t):
     return t
 
 
+def _jm_ts(d):
+    """JM 的 pub_date（'YYYY-MM-DD'）转 unix 秒；失败返回 0"""
+    if not d:
+        return 0
+    try:
+        return int(time.mktime(time.strptime(str(d)[:10], "%Y-%m-%d")))
+    except Exception:
+        return 0
+
+
 def sim(a, b):
     if not a or not b:
         return 0.0
@@ -239,7 +249,8 @@ def main():
             "title": (e["title"] if e is not None else None) or (j["name"] if j is not None else ""),
             "norm_title": (eh_norm[int(e["gid"])] if e is not None else jm_norm[int(j["album_id"])]),
             "pages": (e["filecount"] if e is not None else j["page_count"]) or 0,
-            "posted": int(e["posted"] or 0) if e is not None else 0,
+            "posted": (int(e["posted"] or 0) if e is not None else 0)
+                      or (_jm_ts(j["pub_date"]) if j is not None else 0),
             "eh_gid": int(e["gid"]) if e is not None else None,
             "jm_id": int(j["album_id"]) if j is not None else None,
             "cover": (e["thumb"] if e is not None else "") or (
@@ -306,13 +317,21 @@ def main():
     st.commit()
 
     print(f"  [phase] {time.time()-t0:.0f}s 百分位（各站内部）", flush=True)
-    # ---------- 百分位（各站内部）----------
+    # ---------- 百分位（各站内部，同热度并列取相同名次）----------
     for site in ("eh", "jm"):
         rows = st.execute(
             "SELECT work_id, heat FROM work_site WHERE site=? ORDER BY heat", (site,)).fetchall()
         n = len(rows) or 1
-        st.executemany("UPDATE work_site SET heat_pct=? WHERE work_id=? AND site=?",
-                       [(round(i * 100.0 / n, 2), w, site) for i, (w, _) in enumerate(rows)])
+        upd, i = [], 0
+        while i < n:
+            j = i
+            while j + 1 < n and rows[j + 1][1] == rows[i][1]:
+                j += 1
+            pct = round((j + 1) * 100.0 / n, 2)      # 并列取组内最高名次
+            for k in range(i, j + 1):
+                upd.append((pct, rows[k][0], site))
+            i = j + 1
+        st.executemany("UPDATE work_site SET heat_pct=? WHERE work_id=? AND site=?", upd)
     st.commit()
 
     print(f"  [phase] {time.time()-t0:.0f}s 贝叶斯评分", flush=True)
