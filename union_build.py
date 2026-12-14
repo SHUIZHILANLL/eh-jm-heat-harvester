@@ -131,6 +131,7 @@ def main():
     jm_by = {int(r["album_id"]): r for r in jm}
     eh_norm = {g: (norm_title(r["title"] or "") or norm_title(r["title_jpn"] or ""))
                for g, r in eh_by.items()}
+    eh_norm_j = {g: norm_title(r["title_jpn"] or "") for g, r in eh_by.items()}
     jm_norm = {g: norm_title(r["name"] or "") for g, r in jm_by.items()}
 
     def bucket(norms):
@@ -140,7 +141,10 @@ def main():
                 b.setdefault(n[:4], []).append(k)
         return b
 
+    # E-H 的 title 与 title_jpn 都拿来分桶（JM 的日文名常常只对得上 title_jpn）
     eh_b, jm_b = bucket(eh_norm), bucket(jm_norm)
+    for k, ids in bucket(eh_norm_j).items():
+        eh_b.setdefault(k, []).extend(i for i in ids if i not in set(eh_b.get(k, [])))
     pairs, cand = [], []
     for key, eids in eh_b.items():
         jids = jm_b.get(key)
@@ -148,13 +152,14 @@ def main():
             continue
         for eg in eids:
             en = eh_norm[eg]
+            enj = eh_norm_j[eg]
             ep = eh_by[eg]["filecount"] or 0
             best = (0.0, None)
             for jg in jids:
                 jp = jm_by[jg]["page_count"] or 0
                 if ep and jp and abs(ep - jp) / max(ep, jp) > 0.15:
                     continue
-                s = sim(en, jm_norm[jg])
+                s = max(sim(en, jm_norm[jg]), sim(enj, jm_norm[jg]))
                 if s > best[0]:
                     best = (s, jg)
             if best[1] is not None:
@@ -170,6 +175,24 @@ def main():
         used_eh[eg] = jg
         used_jm[jg] = eg
     print(f"标题匹配：候选 {len(pairs):,}，采纳 {len(used_eh):,}，低置信 {len(cand):,}")
+
+    # 追加二级匹配（union_match2.py 产出：标题相似 / 作者同名 + 标签重合）
+    n2 = 0
+    for path, why in ((os.path.join(HERE, "union_matches.json"), "二级"),):
+        if not os.path.exists(path):
+            continue
+        try:
+            extra = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        for eg, jg, sc, reason in extra:
+            eg, jg = int(eg), int(jg)
+            if eg in used_eh or jg in used_jm:
+                continue
+            used_eh[eg] = jg
+            used_jm[jg] = eg
+            n2 += 1
+    print(f"二级匹配（作者/页数/标签+标题）：新增采纳 {n2:,}，合并合计 {len(used_eh):,}")
 
     site_rows, work_rows, wt_rows, wa_rows = [], [], [], []
     tag_n, author_n = {}, {}
@@ -271,6 +294,15 @@ def main():
                    [(n, c) for n, c in author_n.items()])
     st.executemany("INSERT INTO dup_candidate VALUES(?,?,?,?)",
                    [(e, j, s, "title-sim") for e, j, s in cand[:5000]])
+    # 二级匹配留下的高置信候选（人工确认队列）
+    dp = os.path.join(HERE, "union_dup_extra.json")
+    if os.path.exists(dp):
+        try:
+            extra_c = json.load(open(dp, encoding="utf-8"))[:5000]
+            st.executemany("INSERT INTO dup_candidate VALUES(?,?,?,?)",
+                           [(int(e), int(j), float(sc), str(rs)) for e, j, sc, rs in extra_c])
+        except Exception as ex:
+            print("  dup_extra 读取失败:", ex)
     st.commit()
 
     print(f"  [phase] {time.time()-t0:.0f}s 百分位（各站内部）", flush=True)
