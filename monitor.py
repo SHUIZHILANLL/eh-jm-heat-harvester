@@ -433,7 +433,9 @@ def main():
                     lane_state[name] = {"alive": False, "paused": True, "pause_left_s": left,
                                         "restarts": lanes.restarts[name], "desc": LANES[name]["desc"]}
                     if lanes.alive(name):
-                        lanes.procs[name].kill()
+                        p = lanes.procs.get(name)
+                        if p is not None:
+                            p.kill()
                         log(f"通道 {name} 已按暂停标记停止，{left//60} 分钟后恢复", "warn")
                     continue
                 else:
@@ -517,6 +519,13 @@ def main():
             "events": list(events)[-25:],
             "history": list(hist)[-60:],
         }
+        # jm_full 独占进程的进度（如果有）
+        try:
+            jf = os.path.join(HERE, "logs", "jm_full_status.json")
+            if os.path.exists(jf):
+                state["jm_full"] = json.load(open(jf, encoding="utf-8"))
+        except Exception:
+            pass
         write_state(state)
 
         if a.once:
