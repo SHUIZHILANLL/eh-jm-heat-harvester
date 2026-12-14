@@ -9,6 +9,7 @@
 用法：python union_server.py --port 8780
 """
 import argparse
+import html as _html
 import json
 import os
 import sqlite3
@@ -92,6 +93,10 @@ def api_search(p):
                              "AND (t.tag=? OR t.zh=?))")
                 args += [tg, tg]
         where.append("(" + (" AND ".join(conds) if mode == "and" else " OR ".join(conds)) + ")")
+    if p.get("author"):
+        where.append("EXISTS (SELECT 1 FROM work_author wa WHERE wa.work_id=w.work_id "
+                     "AND wa.name=?)")
+        args.append(p["author"][0])
     if p.get("pages_min"):
         where.append("w.pages >= ?"); args.append(int(p["pages_min"][0]))
     if p.get("pages_max"):
@@ -111,6 +116,9 @@ def api_search(p):
                     FROM work w {w} ORDER BY {sort} {direction} LIMIT ? OFFSET ?""",
                 tuple(args) + (size, (page - 1) * size))
     total = q1(f"SELECT COUNT(*) n FROM work w {w}", tuple(args)).get("n", 0)
+    for r in rows:
+        for k in ("title", "title_eh", "title_jm"):
+            if r.get(k): r[k] = _html.unescape(r[k])
     # 给每条带上前几个标签
     for r in rows:
         ts = qall("SELECT ns, tag, zh FROM work_tag WHERE work_id=? LIMIT 8", (r["work_id"],))
@@ -332,7 +340,7 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#1c2
 <div class="bar">页数 <input id="pmin" type="number" placeholder="min"> – <input id="pmax" type="number" placeholder="max">
 评分≥ <input id="rmin" type="number" step="0.1" placeholder="如 4.5">
 年份 <input id="ymin" type="number" placeholder="2015"> – <input id="ymax" type="number" placeholder="2026">
-<span class="dim" id="info"></span></div>
+<span class="dim" id="info"></span> <span id="achip"></span></div>
 <table id="rest"></table><div id="pg" class="bar"></div></div>
 
 <div class="panel" id="p-b">
@@ -356,7 +364,7 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#1c2
 <script>
 const fmt = n => (n==null?'-':Number(n).toLocaleString());
 const $ = s => document.querySelector(s);
-let SP = 1, TP = 1, AP = 1;
+let SP = 1, TP = 1, AP = 1, CUR_AUTHOR = '';
 const thumb = r => r.cover ? `<img class="th" loading="lazy" src="${r.cover}" onerror="this.style.visibility='hidden'">` : '';
 let VIEW = localStorage.getItem('uv') || 'grid';
 function toggleView(){ VIEW = VIEW==='table' ? 'grid' : 'table'; localStorage.setItem('uv', VIEW);
@@ -380,7 +388,7 @@ async function detail(id){
     <div class="info">
       <div>页数 <b>${d.pages||'-'}</b>　年份 <b>${d.year||'-'}</b>　站数 <b>${d.n_sites}</b>　热度分位 <b class="hi">${d.heat_pct?d.heat_pct.toFixed(1):'-'}</b></div>
       <div style="margin:6px 0">${d.tags.map(t=>`<span class="tag" onclick="closeDetail();addTag('${(t.zh||t.tag).replace(/'/g,'')}')">${txt(t.zh||t.tag)}</span>`).join('')}</div>
-      <div class="dim">作者：${d.authors.map(a=>txt(a.name)).join('、')||'-'}</div>
+      <div class="dim">作者：${d.authors.map(a=>`<a href="javascript:void(0)" onclick="closeDetail();authorWorks(decodeURIComponent('${encodeURIComponent(a.name)}'))">${txt(a.name)}</a>`).join('、')||'-'}</div>
       ${d.also&&d.also.length?`<div style="margin-top:8px" class="dim">共现标签：${d.also.map(x=>`<span class="tag" onclick="closeDetail();addTag('${x.b_ns}:${x.b_tag}')">${txt(x.b_tag)} ×${x.n}</span>`).join('')}</div>`:''}
     </div></div>`;
   h += `<table><tr><th>站点</th><th>ID</th><th>标题</th><th>收藏</th><th>浏览</th><th>点赞</th><th>评论</th><th>评分</th><th>链接</th></tr>`;
@@ -411,6 +419,7 @@ async function search(page){
     site:$('#st').value, sort:$('#so').value, dir:$('#dr').value, page:SP, size:50,
     pages_min:$('#pmin').value, pages_max:$('#pmax').value, rating_min:$('#rmin').value,
     year_min:$('#ymin').value, year_max:$('#ymax').value});
+  if(CUR_AUTHOR) p.set('author', CUR_AUTHOR);
   const d = await (await fetch('/api/search?'+p)).json();
   $('#info').textContent = `共 ${fmt(d.total)} 条`;
   if(VIEW === 'grid'){
@@ -458,12 +467,28 @@ async function tags(page){
     <button onclick="tags(${TP+1})" ${TP>=pages?'disabled':''}>下一页</button>`;
 }
 
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x.dataset.t===t));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('on', x.id==='p-'+t));
+}
+function authorWorks(name){
+  CUR_AUTHOR = name;
+  showTab('s');
+  document.getElementById('achip').innerHTML =
+    `<span class="tag" title="点击清除" onclick="clearAuthor()">作者：${txt(name)} ✕</span>`;
+  search(1);
+}
+function clearAuthor(){ CUR_AUTHOR=''; document.getElementById('achip').innerHTML=''; search(1); }
+
 async function authors(page){
   AP = page||1;
   const p = new URLSearchParams({q:$('#qa').value.trim(), page:AP, size:60});
   const d = await (await fetch('/api/authors?'+p)).json();
-  render($('#resta'), ['#','作者','作品数','热度','点赞'], d.rows.map((r,i)=>[
-    (d.page-1)*d.size+i+1, txt(r.name), fmt(r.n_works), r.heat?r.heat.toFixed(0):'', fmt(r.likes)]));
+  render($('#resta'), ['#','作者','作品数','热度','点赞',''], d.rows.map((r,i)=>[
+    (d.page-1)*d.size+i+1,
+    `<a href="javascript:void(0)" onclick="authorWorks(decodeURIComponent('${encodeURIComponent(r.name)}'))">${txt(r.name)}</a>`,
+    fmt(r.n_works), r.heat?r.heat.toFixed(0):'', fmt(r.likes),
+    `<button onclick="authorWorks(decodeURIComponent('${encodeURIComponent(r.name)}'))">看作品</button>`]));
   const pages = Math.max(1, Math.ceil(d.total/d.size));
   $('#pga').innerHTML = `<button onclick="authors(${AP-1})" ${AP<=1?'disabled':''}>上一页</button>
     <span class="dim">共 ${fmt(d.total)} · 第 ${AP}/${pages} 页</span>
