@@ -85,11 +85,12 @@ def api_search(p):
         for ns, tg in tags:
             if ns:
                 conds.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id "
-                             "AND t.ns=? AND t.tag=?)")
-                args += [ns, tg]
+                             "AND t.ns=? AND (t.tag=? OR t.zh=?))")
+                args += [ns, tg, tg]
             else:
-                conds.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id AND t.tag=?)")
-                args.append(tg)
+                conds.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id "
+                             "AND (t.tag=? OR t.zh=?))")
+                args += [tg, tg]
         where.append("(" + (" AND ".join(conds) if mode == "and" else " OR ".join(conds)) + ")")
     if p.get("pages_min"):
         where.append("w.pages >= ?"); args.append(int(p["pages_min"][0]))
@@ -112,8 +113,8 @@ def api_search(p):
     total = q1(f"SELECT COUNT(*) n FROM work w {w}", tuple(args)).get("n", 0)
     # 给每条带上前几个标签
     for r in rows:
-        ts = qall("SELECT ns, tag FROM work_tag WHERE work_id=? LIMIT 8", (r["work_id"],))
-        r["tags"] = [f"{t['ns']}:{t['tag']}" if t['ns'] != 'jm' else t['tag'] for t in ts]
+        ts = qall("SELECT ns, tag, zh FROM work_tag WHERE work_id=? LIMIT 8", (r["work_id"],))
+        r["tags"] = [(t["zh"] or f"{t['ns']}:{t['tag']}") for t in ts]
     return {"rows": rows, "total": total, "page": page, "size": size}
 
 
@@ -122,7 +123,7 @@ def api_work(wid):
     if not r:
         return {"error": "not found"}
     r["sites"] = qall("SELECT * FROM work_site WHERE work_id=?", (wid,))
-    r["tags"] = qall("SELECT ns,tag FROM work_tag WHERE work_id=?", (wid,))
+    r["tags"] = qall("SELECT ns,tag,zh FROM work_tag WHERE work_id=?", (wid,))
     r["authors"] = qall("SELECT name,role FROM work_author WHERE work_id=?", (wid,))
     # 推荐：对前 12 个标签逐个查共现，合并去重取强关联
     rec, seen = [], {}
@@ -155,11 +156,13 @@ def api_leaderboard(p):
     if tag:
         if ":" in tag:
             ns, tg = tag.split(":", 1)
-            where.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id AND t.ns=? AND t.tag=?)")
-            args += [ns, tg]
+            where.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id "
+                         "AND t.ns=? AND (t.tag=? OR t.zh=?))")
+            args += [ns, tg, tg]
         else:
-            where.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id AND t.tag=?)")
-            args.append(tag)
+            where.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id "
+                         "AND (t.tag=? OR t.zh=?))")
+            args += [tag, tag]
     w = ("WHERE " + " AND ".join(where)) if where else ""
     rows = qall(f"""SELECT w.work_id,w.title,w.title_eh,w.title_jm,w.pages,w.year,w.eh_gid,w.jm_id,
                     w.cover,w.n_sites,w.favs,w.views,w.likes,w.rating,w.heat,w.heat_pct
@@ -168,24 +171,26 @@ def api_leaderboard(p):
 
 
 def api_tags(p):
+    """统一简体中文标签（tag_uni）：跨站归并后的名字"""
     q = (p.get("q", [""])[0] or "").strip()
     site = (p.get("site", ["both"])[0] or "both").lower()
     page = max(1, int(p.get("page", ["1"])[0]))
     size = min(200, int(p.get("size", ["50"])[0]))
-    sort = {"heat": "heat DESC", "n": "n_works DESC", "name": "tag ASC"}.get(
+    sort = {"heat": "heat DESC", "n": "n_works DESC", "name": "name ASC"}.get(
         p.get("sort", ["heat"])[0], "heat DESC")
     where, args = [], []
     if q:
-        where.append("tag LIKE ?"); args.append(f"%{q}%")
+        where.append("name LIKE ?"); args.append(f"%{q}%")
     if site == "jm":
-        where.append("ns='jm'")
+        where.append("n_jm > 0")
     elif site == "eh":
-        where.append("ns!='jm'")
+        where.append("n_eh > 0")
     w = ("WHERE " + " AND ".join(where)) if where else ""
-    rows = qall(f"SELECT ns,tag,n_works,heat FROM tag {w} ORDER BY {sort} LIMIT ? OFFSET ?",
+    rows = qall(f"SELECT name AS tag, n_works, n_eh, n_jm, heat FROM tag_uni {w} "
+                f"ORDER BY {sort} LIMIT ? OFFSET ?",
                 tuple(args) + (size, (page - 1) * size))
-    tot = q1(f"SELECT COUNT(*) n FROM tag {w}", tuple(args)).get("n", 0)
-    return {"rows": rows, "total": tot}
+    tot = q1(f"SELECT COUNT(*) n FROM tag_uni {w}", tuple(args)).get("n", 0)
+    return {"rows": rows, "total": tot, "page": page, "size": size}
 
 
 def api_authors(p):
@@ -199,7 +204,7 @@ def api_authors(p):
     rows = qall(f"SELECT name,n_works,heat,likes FROM author {w} ORDER BY heat DESC LIMIT ? OFFSET ?",
                 tuple(args) + (size, (page - 1) * size))
     tot = q1(f"SELECT COUNT(*) n FROM author {w}", tuple(args)).get("n", 0)
-    return {"rows": rows, "total": tot}
+    return {"rows": rows, "total": tot, "page": page, "size": size}
 
 
 def api_cooccur(p):
@@ -374,7 +379,7 @@ async function detail(id){
     <div class="cov">${d.cover?`<img src="${d.cover}">`:''}</div>
     <div class="info">
       <div>页数 <b>${d.pages||'-'}</b>　年份 <b>${d.year||'-'}</b>　站数 <b>${d.n_sites}</b>　热度分位 <b class="hi">${d.heat_pct?d.heat_pct.toFixed(1):'-'}</b></div>
-      <div style="margin:6px 0">${d.tags.map(t=>`<span class="tag" onclick="closeDetail();addTag('${t.ns==='jm'?t.tag:t.ns+':'+t.tag}')">${t.ns==='jm'?'':t.ns+':'}${txt(t.tag)}</span>`).join('')}</div>
+      <div style="margin:6px 0">${d.tags.map(t=>`<span class="tag" onclick="closeDetail();addTag('${(t.zh||t.tag).replace(/'/g,'')}')">${txt(t.zh||t.tag)}</span>`).join('')}</div>
       <div class="dim">作者：${d.authors.map(a=>txt(a.name)).join('、')||'-'}</div>
       ${d.also&&d.also.length?`<div style="margin-top:8px" class="dim">共现标签：${d.also.map(x=>`<span class="tag" onclick="closeDetail();addTag('${x.b_ns}:${x.b_tag}')">${txt(x.b_tag)} ×${x.n}</span>`).join('')}</div>`:''}
     </div></div>`;
@@ -444,9 +449,9 @@ async function tags(page){
   TP = page||1;
   const p = new URLSearchParams({q:$('#qt').value.trim(), site:$('#ts').value, sort:$('#tso').value, page:TP, size:60});
   const d = await (await fetch('/api/tags?'+p)).json();
-  render($('#restt'), ['#','标签','作品数','热度'], d.rows.map((r,i)=>[
-    (d.page-1)*d.size+i+1, `<span class="tag" onclick="addTag('${r.ns==='jm'?r.tag:r.ns+':'+r.tag}')">${r.ns==='jm'?'':r.ns+':'}${txt(r.tag)}</span>`,
-    fmt(r.n_works), r.heat?r.heat.toFixed(0):'']));
+  render($('#restt'), ['#','标签（简体中文）','作品数','E-H','JM','热度'], d.rows.map((r,i)=>[
+    (d.page-1)*d.size+i+1, `<span class="tag" onclick="addTag('${String(r.tag).replace(/'/g,"")}')">${txt(r.tag)}</span>`,
+    fmt(r.n_works), fmt(r.n_eh), fmt(r.n_jm), r.heat?r.heat.toFixed(0):'']));
   const pages = Math.max(1, Math.ceil(d.total/d.size));
   $('#pgt').innerHTML = `<button onclick="tags(${TP-1})" ${TP<=1?'disabled':''}>上一页</button>
     <span class="dim">共 ${fmt(d.total)} · 第 ${TP}/${pages} 页</span>

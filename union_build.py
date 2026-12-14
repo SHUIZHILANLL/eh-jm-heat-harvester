@@ -106,10 +106,12 @@ def main():
         pages INTEGER, posted INTEGER, favs INTEGER, views INTEGER, likes INTEGER,
         comments INTEGER, rating REAL, heat REAL, heat_pct REAL,
         PRIMARY KEY(work_id, site));
-      CREATE TABLE tag(ns TEXT, tag TEXT, n_works INTEGER, heat REAL,
+      CREATE TABLE tag(ns TEXT, tag TEXT, zh TEXT, n_works INTEGER, heat REAL,
         PRIMARY KEY(ns, tag));
-      CREATE TABLE work_tag(work_id INTEGER, ns TEXT, tag TEXT,
+      CREATE TABLE work_tag(work_id INTEGER, ns TEXT, tag TEXT, zh TEXT,
         PRIMARY KEY(work_id, ns, tag));
+      CREATE TABLE tag_uni(name TEXT PRIMARY KEY, n_works INTEGER,
+        n_eh INTEGER, n_jm INTEGER, heat REAL);
       CREATE TABLE author(name TEXT PRIMARY KEY, n_works INTEGER,
         heat REAL, likes INTEGER);
       CREATE TABLE work_author(work_id INTEGER, name TEXT, role TEXT,
@@ -136,6 +138,22 @@ def main():
     eh = load_eh()
     jm = load_jm()
     print(f"读入 E-H {len(eh):,} · JM {len(jm):,}")
+
+    # ---- 标签中文：E-H 用 EhTagTranslation 译文（简体），JM 用 OpenCC 繁转简 ----
+    _econ = sqlite3.connect(EH, timeout=60)
+    zhmap = {(ns_.lower(), tg_.lower()): (z_ or "").strip()
+             for ns_, tg_, z_ in _econ.execute("SELECT ns,tag,zh FROM tag_ns") if z_}
+    _econ.close()
+    try:
+        from opencc import OpenCC
+        _cc = OpenCC("t2s")
+    except Exception:
+        _cc = None
+
+    def zh_of(ns_, tag_):
+        if ns_ == "jm":
+            return _cc.convert(tag_) if _cc else tag_
+        return zhmap.get((ns_.lower(), tag_.lower())) or tag_
 
     eh_by = {int(r["gid"]): r for r in eh}
     jm_by = {int(r["album_id"]): r for r in jm}
@@ -219,8 +237,9 @@ def main():
                 if ":" not in t:
                     continue
                 ns, tg = t.split(":", 1)
-                wt_rows.append((work_id, ns.strip(), tg.strip()))
-                tag_n[(ns.strip(), tg.strip())] = tag_n.get((ns.strip(), tg.strip()), 0) + 1
+                ns, tg = ns.strip(), tg.strip()
+                wt_rows.append((work_id, ns, tg, zh_of(ns, tg)))
+                tag_n[(ns, tg)] = tag_n.get((ns, tg), 0) + 1
             for a in re.findall(r"(?:^|\| )artist:([^|]+)", e["tags"] or ""):
                 a = a.strip()
                 if a:
@@ -235,7 +254,7 @@ def main():
                               j["heat"] or 0.0, None))
             for t in (j["tags"] or "").split(" | "):
                 if t.strip():
-                    wt_rows.append((work_id, "jm", t.strip()))
+                    wt_rows.append((work_id, "jm", t.strip(), zh_of("jm", t.strip())))
                     tag_n[("jm", t.strip())] = tag_n.get(("jm", t.strip()), 0) + 1
             for a in (j["authors"] or "").split(","):
                 a = a.strip()
@@ -297,10 +316,10 @@ def main():
         work_rows)
     st.executemany("INSERT OR IGNORE INTO work_site VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    site_rows)
-    st.executemany("INSERT OR IGNORE INTO work_tag VALUES(?,?,?)", wt_rows)
+    st.executemany("INSERT OR IGNORE INTO work_tag VALUES(?,?,?,?)", wt_rows)
     st.executemany("INSERT OR IGNORE INTO work_author VALUES(?,?,?)", wa_rows)
-    st.executemany("INSERT OR REPLACE INTO tag(ns,tag,n_works) VALUES(?,?,?)",
-                   [(ns, tg, n) for (ns, tg), n in tag_n.items()])
+    st.executemany("INSERT OR REPLACE INTO tag(ns,tag,zh,n_works) VALUES(?,?,?,?)",
+                   [(ns, tg, zh_of(ns, tg), n) for (ns, tg), n in tag_n.items()])
     st.executemany("INSERT OR REPLACE INTO author(name,n_works) VALUES(?,?)",
                    [(n, c) for n, c in author_n.items()])
     st.executemany("INSERT INTO dup_candidate VALUES(?,?,?,?)",
@@ -362,6 +381,19 @@ def main():
     st.execute("""UPDATE tag SET heat = (SELECT SUM(ws.heat) FROM work_tag wt
         JOIN work w ON w.work_id=wt.work_id JOIN work_site ws ON ws.work_id=w.work_id
         WHERE wt.ns=tag.ns AND wt.tag=tag.tag)""")
+    st.execute("CREATE INDEX IF NOT EXISTS idx_wt_zh ON work_tag(zh)")
+    st.execute("""INSERT INTO tag_uni(name, n_works, n_eh, n_jm)
+        SELECT zh, COUNT(DISTINCT work_id),
+               COUNT(DISTINCT CASE WHEN ns<>'jm' THEN work_id END),
+               COUNT(DISTINCT CASE WHEN ns='jm' THEN work_id END)
+        FROM work_tag GROUP BY zh""")
+    st.execute("""UPDATE tag_uni SET heat = (SELECT SUM(w.heat) FROM work_tag wt
+        JOIN work w ON w.work_id=wt.work_id WHERE wt.zh = tag_uni.name)""")
+    st.execute("CREATE INDEX IF NOT EXISTS idx_tu_heat ON tag_uni(heat)")
+    st.execute("CREATE INDEX IF NOT EXISTS idx_tu_n ON tag_uni(n_works)")
+    st.commit()
+    print(f"  tag_uni（简体中文统一标签）: {st.execute('SELECT COUNT(*) FROM tag_uni').fetchone()[0]:,}", flush=True)
+
     st.execute("""UPDATE author SET heat = (SELECT SUM(w.heat) FROM work_author wa
         JOIN work w ON w.work_id=wa.work_id WHERE wa.name=author.name),
         likes = (SELECT SUM(w.likes) FROM work_author wa
@@ -375,7 +407,7 @@ def main():
     auth_txt = dict(st.execute(
         "SELECT work_id, GROUP_CONCAT(name, ' ') FROM work_author GROUP BY work_id").fetchall())
     tag_txt = dict(st.execute(
-        "SELECT work_id, GROUP_CONCAT(tag, ' ') FROM work_tag GROUP BY work_id").fetchall())
+        "SELECT work_id, GROUP_CONCAT(tag || ' ' || zh, ' ') FROM work_tag GROUP BY work_id").fetchall())
     fts = []
     for wid_, te, tj in st.execute("SELECT work_id,title_eh,title_jm FROM work"):
         t = " ".join(x for x in (te, tj) if x)
