@@ -54,3 +54,6 @@ _*.py
 eh-mihomo.exe
 
 monitor.json
+
+# 数据快照打包产物（走 GitHub Release，不入库）
+release/
