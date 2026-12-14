@@ -62,8 +62,9 @@ def ensure_col(con, table, col, typ="REAL"):
 
 
 def build_eh():
-    con = sqlite3.connect(EH, timeout=60)
+    con = sqlite3.connect(EH, timeout=120)
     con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA busy_timeout=60000")
     ensure_col(con, "gallery", "heat")
     con.execute("CREATE INDEX IF NOT EXISTS idx_eh_heat ON gallery(heat)")
     con.execute("CREATE INDEX IF NOT EXISTS idx_eh_favs ON gallery(favs)")
@@ -72,8 +73,9 @@ def build_eh():
     now = time.time()
     rows = con.execute("SELECT gid,favs,rating,filecount,torrents,posted FROM gallery").fetchall()
     upd = [(round(eh_heat(f, r, p, t, po, now), 4), g) for g, f, r, p, t, po in rows]
-    con.executemany("UPDATE gallery SET heat=? WHERE gid=?", upd)
-    con.commit()
+    for i in range(0, len(upd), 20000):
+        con.executemany("UPDATE gallery SET heat=? WHERE gid=?", upd[i:i+20000])
+        con.commit()
     print(f"  eh.gallery: {len(upd):,} 条 heat 已更新")
 
     # 标签聚合
@@ -107,8 +109,9 @@ def build_eh():
 
 
 def build_jm():
-    con = sqlite3.connect(JM, timeout=60)
+    con = sqlite3.connect(JM, timeout=120)
     con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA busy_timeout=60000")
     ensure_col(con, "album", "heat")
     con.execute("CREATE INDEX IF NOT EXISTS idx_jm_heat ON album(heat)")
     con.execute("CREATE INDEX IF NOT EXISTS idx_jm_views ON album(views)")
@@ -117,8 +120,9 @@ def build_jm():
     upd = []
     for aid, v, l, c, pd in now_rows:
         upd.append((round(jm_heat(v, l, c, pd), 4), aid))
-    con.executemany("UPDATE album SET heat=? WHERE album_id=?", upd)
-    con.commit()
+    for i in range(0, len(upd), 20000):
+        con.executemany("UPDATE album SET heat=? WHERE album_id=?", upd[i:i+20000])
+        con.commit()
     print(f"  jm.album: {len(upd):,} 条 heat 已更新")
 
     meta = {aid: (v or 0, l or 0, c or 0, h or 0) for aid, v, l, c, h in

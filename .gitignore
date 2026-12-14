@@ -11,6 +11,7 @@ sub_*.txt
 clash_run/
 clash_run2/
 clash_run3/
+clash_run4/
 
 # ===== è¿è¡Œæ—¶æ•°æ® =====
 *.db
@@ -46,8 +47,8 @@ _add_jm_cover.py
 Thumbs.db
 desktop.ini
 
-# Ä¿Â¼ÀïÆäËû¹¤×÷µÄÒÅÁô½Å±¾£¨·Ç±¾ÏîÄ¿£©
+# Ä¿Â¼Å±Ç±Ä¿
 _*.py
 
-# ²É¼¯×¨ÓÃÄÚºË¸±±¾£¨58MB£¬²»Èë¿â£©
+# É¼×¨ÚºË¸58MBâ£©
 eh-mihomo.exe

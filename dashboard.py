@@ -72,17 +72,26 @@ def api_overview():
     }
 
 
-SORTS_G = {"heat": "heat DESC", "favs": "favs DESC", "rating": "rating DESC",
-           "pages": "filecount DESC", "new": "posted DESC"}
-SORTS_A = {"heat": "heat DESC", "views": "views DESC", "likes": "likes DESC",
-           "comments": "comments DESC", "new": "album_id DESC"}
-SORTS_T = {"heat": "heat DESC", "n": "n DESC", "favs": "favs DESC",
-           "rating": "avg_rating DESC"}
-SORTS_JT = {"heat": "heat DESC", "n": "n DESC", "likes": "likes DESC", "views": "views DESC"}
+COLS_G = {"heat": "heat", "favs": "favs", "rating": "rating",
+          "pages": "filecount", "new": "posted", "title": "title", "category": "category"}
+COLS_A = {"heat": "heat", "views": "views", "likes": "likes",
+          "comments": "comments", "new": "album_id", "name": "name"}
+COLS_T = {"heat": "heat", "n": "n", "favs": "favs", "rating": "avg_rating",
+          "pages": "avg_pages", "tag": "tag"}
+COLS_JT = {"heat": "heat", "n": "n", "likes": "likes", "views": "views",
+           "comments": "comments", "tag": "tag"}
+
+
+def order_sql(cols, p, default="heat"):
+    """sort=heat&dir=asc → 'heat ASC'；非法值回落到默认列"""
+    key = p.get("sort", [default])[0]
+    col = cols.get(key, cols[default])
+    direction = "ASC" if p.get("dir", ["desc"])[0].lower() == "asc" else "DESC"
+    return f"{col} {direction}"
 
 
 def api_gallery(p):
-    sort = SORTS_G.get(p.get("sort", ["heat"])[0], "heat DESC")
+    sort = order_sql(COLS_G, p)
     page = max(1, int(p.get("page", ["1"])[0]))
     size = min(200, int(p.get("size", ["50"])[0]))
     where, args = [], []
@@ -102,7 +111,7 @@ def api_gallery(p):
 
 
 def api_album(p):
-    sort = SORTS_A.get(p.get("sort", ["heat"])[0], "heat DESC")
+    sort = order_sql(COLS_A, p)
     page = max(1, int(p.get("page", ["1"])[0]))
     size = min(200, int(p.get("size", ["50"])[0]))
     where, args = [], []
@@ -119,7 +128,7 @@ def api_album(p):
 
 
 def api_eh_tag(p):
-    sort = SORTS_T.get(p.get("sort", ["heat"])[0], "heat DESC")
+    sort = order_sql(COLS_T, p)
     page = max(1, int(p.get("page", ["1"])[0]))
     size = min(200, int(p.get("size", ["50"])[0]))
     where, args = [], []
@@ -138,7 +147,7 @@ def api_eh_tag(p):
 
 
 def api_jm_tag(p):
-    sort = SORTS_JT.get(p.get("sort", ["heat"])[0], "heat DESC")
+    sort = order_sql(COLS_JT, p)
     page = max(1, int(p.get("page", ["1"])[0]))
     size = min(200, int(p.get("size", ["50"])[0]))
     where, args = [], []
@@ -305,6 +314,7 @@ a{color:#7ea6ff;text-decoration:none}
   <div class="bar"><input id="q-gal" placeholder="搜索标题 / 标签…">
     <select id="s-gal"><option value="heat">按热度</option><option value="favs">按收藏</option>
     <option value="rating">按评分</option><option value="pages">按页数</option><option value="new">按最新</option></select>
+    <button id="d-gal" onclick="flip('gal')">↓ 降序</button>
     <button onclick="loadGal(1)">搜索</button><span class="info" id="i-gal"></span></div>
   <table id="t-gal"></table><div class="bar" id="pg-gal"></div></div>
 
@@ -312,6 +322,7 @@ a{color:#7ea6ff;text-decoration:none}
   <div class="bar"><input id="q-alb" placeholder="搜索名称 / 作者 / 标签…">
     <select id="s-alb"><option value="heat">按热度</option><option value="views">按浏览</option>
     <option value="likes">按点赞</option><option value="comments">按评论</option><option value="new">按最新</option></select>
+    <button id="d-alb" onclick="flip('alb')">↓ 降序</button>
     <button onclick="loadAlb(1)">搜索</button><span class="info" id="i-alb"></span></div>
   <table id="t-alb"></table><div class="bar" id="pg-alb"></div></div>
 
@@ -320,6 +331,7 @@ a{color:#7ea6ff;text-decoration:none}
     <select id="s-etag"><option value="heat">按热度</option><option value="n">按数量</option>
     <option value="favs">按收藏</option><option value="rating">按均分</option></select>
     <select id="ns-etag"><option value="">全部命名空间</option></select>
+    <button id="d-etag" onclick="flip('etag')">↓ 降序</button>
     <button onclick="loadETag(1)">搜索</button><span class="info" id="i-etag"></span></div>
   <table id="t-etag"></table><div class="bar" id="pg-etag"></div></div>
 
@@ -327,6 +339,7 @@ a{color:#7ea6ff;text-decoration:none}
   <div class="bar"><input id="q-jtag" placeholder="搜索标签…">
     <select id="s-jtag"><option value="heat">按热度</option><option value="n">按数量</option>
     <option value="likes">按点赞</option><option value="views">按浏览</option></select>
+    <button id="d-jtag" onclick="flip('jtag')">↓ 降序</button>
     <button onclick="loadJTag(1)">搜索</button><span class="info" id="i-jtag"></span></div>
   <table id="t-jtag"></table><div class="bar" id="pg-jtag"></div></div>
 
@@ -367,7 +380,7 @@ async function loadOv(){
 
 async function loadGal(page){
   const q = encodeURIComponent($('#q-gal').value||''), s = $('#s-gal').value;
-  const d = await j(`/api/gallery?page=${page}&size=50&q=${q}&sort=${s}`);
+  const d = await j(`/api/gallery?page=${page}&size=50&q=${q}&sort=${s}&dir=${DIR.gal}`);
   $('#i-gal').textContent = '共 ' + fmt(d.total) + ' 条';
   table($('#t-gal'), ['#','','热度','收藏','评分','页','标题'], d.rows.map((r,i)=>
     [`${(d.page-1)*d.size+i+1}`,
@@ -379,7 +392,7 @@ async function loadGal(page){
 
 async function loadAlb(page){
   const q = encodeURIComponent($('#q-alb').value||''), s = $('#s-alb').value;
-  const d = await j(`/api/album?page=${page}&size=50&q=${q}&sort=${s}`);
+  const d = await j(`/api/album?page=${page}&size=50&q=${q}&sort=${s}&dir=${DIR.alb}`);
   $('#i-alb').textContent = '共 ' + fmt(d.total) + ' 条';
   table($('#t-alb'), ['#','','热度','浏览','点赞','评论','页','名称'], d.rows.map((r,i)=>
     [`${(d.page-1)*d.size+i+1}`,
@@ -391,7 +404,7 @@ async function loadAlb(page){
 
 async function loadETag(page){
   const q = encodeURIComponent($('#q-etag').value||''), s=$('#s-etag').value, ns=$('#ns-etag').value;
-  const d = await j(`/api/eh_tag?page=${page}&size=50&q=${q}&sort=${s}&ns=${encodeURIComponent(ns)}`);
+  const d = await j(`/api/eh_tag?page=${page}&size=50&q=${q}&sort=${s}&ns=${encodeURIComponent(ns)}&dir=${DIR.etag}`);
   $('#i-etag').textContent = '共 ' + fmt(d.total) + ' 个标签';
   if(!$('#ns-etag').dataset.once){
     d.ns.forEach(r=>{ const o=document.createElement('option'); o.value=r.ns;
@@ -406,7 +419,7 @@ async function loadETag(page){
 
 async function loadJTag(page){
   const q = encodeURIComponent($('#q-jtag').value||''), s=$('#s-jtag').value;
-  const d = await j(`/api/jm_tag?page=${page}&size=50&q=${q}&sort=${s}`);
+  const d = await j(`/api/jm_tag?page=${page}&size=50&q=${q}&sort=${s}&dir=${DIR.jtag}`);
   $('#i-jtag').textContent = '共 ' + fmt(d.total) + ' 个标签';
   table($('#t-jtag'), ['#','标签','专辑数','浏览合计','点赞合计','评论合计','热度'], d.rows.map((r,i)=>
     [`${(d.page-1)*d.size+i+1}`, `<span class="tag">${r.tag}</span>`, fmt(r.n),
@@ -441,6 +454,13 @@ async function loadTr(){
       <td><div style="height:10px;width:${Math.round(r.n/max*420)}px;background:#2b6cb0;border-radius:3px"></div></td></tr>`).join('');
 }
 
+const DIR = {gal:'desc', alb:'desc', etag:'desc', jtag:'desc'};
+function flip(k){
+  DIR[k] = DIR[k]==='desc' ? 'asc' : 'desc';
+  const b = document.getElementById('d-'+k);
+  if(b) b.textContent = (DIR[k]==='desc' ? '↓ 降序' : '↑ 升序');
+  ({gal:loadGal, alb:loadAlb, etag:loadETag, jtag:loadJTag})[k](1);
+}
 const init = {ov:loadOv, gal:()=>loadGal(1), alb:()=>loadAlb(1), etag:()=>loadETag(1),
               jtag:()=>loadJTag(1), cat:loadCat, tr:loadTr};
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{

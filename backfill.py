@@ -101,11 +101,14 @@ def probe(port, timeout=12):
 
 
 def pending(db=DB):
-    con = sqlite3.connect(db)
-    rows = con.execute(
-        "SELECT gid, token FROM gallery WHERE detail_ts=0 AND token IS NOT NULL ORDER BY posted DESC"
-    ).fetchall()
-    con.close()
+    con = sqlite3.connect(db, timeout=60)
+    con.execute("PRAGMA busy_timeout=60000")
+    try:
+        rows = con.execute(
+            "SELECT gid, token FROM gallery "
+            "WHERE detail_ts=0 AND token IS NOT NULL ORDER BY posted DESC").fetchall()
+    finally:
+        con.close()
     return rows
 
 
@@ -144,7 +147,7 @@ def fetch_fav(s, url, pr, max_bytes=262144):
 def worker(port, jobs, ctr, rps, tag="", daily=False):
     con = sqlite3.connect(DB, timeout=30)
     try:
-        con.execute("PRAGMA busy_timeout=15000")
+        con.execute("PRAGMA busy_timeout=60000")
     except sqlite3.OperationalError:
         pass
     s = requests.Session()
@@ -178,10 +181,11 @@ def worker(port, jobs, ctr, rps, tag="", daily=False):
             continue
 
         ts = int(time.time())
-        con.execute(
-            "UPDATE gallery SET favs=COALESCE(?,favs), detail_ts=? WHERE gid=?",
-            (favs, ts, gid),
-        )
+        if favs is None:
+            # 没解析到收藏数（多为封禁/异常页）→ 不标记已尝试，下次还来
+            con.execute("UPDATE gallery SET detail_ts=0 WHERE gid=?", (gid,))
+        else:
+            con.execute("UPDATE gallery SET favs=?, detail_ts=? WHERE gid=?", (favs, ts, gid))
         if favs is not None:
             if daily:
                 ds = ts - (ts % 86400)
@@ -232,7 +236,7 @@ def enable_wal(db=DB, tries=10):
         try:
             con = sqlite3.connect(db, timeout=30)
             con.execute("PRAGMA journal_mode=WAL")
-            con.execute("PRAGMA busy_timeout=15000")
+            con.execute("PRAGMA busy_timeout=60000")
             con.close()
             return True
         except sqlite3.OperationalError:

@@ -40,18 +40,22 @@ LOG = os.path.join(HERE, "logs", "monitor.log")
 
 PY = sys.executable
 
+# 0x08000000 = CREATE_NO_WINDOW：从无控制台的 pythonw 里起子进程时，
+# 不带它 Windows 会给每个控制台程序新建一个可见的 conhost 窗口（屏幕上一闪）。
+NOWIN = 0x08000000 if os.name == "nt" else 0
+
 # 三条通道的命令（monitor 负责它们的生死）
 LANES = {
     "eh_list": {
         "cmd": [PY, "-u", "eh_crawler.py", "--pages", "20000", "--max-detail", "0",
-                "--rps", "0.8", "--anon",
-                "--static-ports", "7892,7893,7894,7898", "--top", "1"],
+                "--rps", "1.0", "--anon",
+                "--static-ports", "7903,7905,7909", "--top", "1"],
         "log": "logs/lane-list.log",
         "desc": "E-H 列表（游标翻页）",
     },
     "eh_fav": {
         "cmd": [PY, "-u", "backfill.py",
-                "--ports", "7906,7908,7909,7910,7911,7912,7920",
+                "--ports", "7906,7911",
                 "--threads", "3", "--rps", "1.5"],
         "log": "logs/lane-fav.log",
         "desc": "E-H 收藏数（favcount）",
@@ -193,7 +197,8 @@ def kill_strays(own_pids):
           "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress")
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                             capture_output=True, text=True, timeout=30).stdout.strip()
+                             capture_output=True, text=True, timeout=30,
+                             creationflags=NOWIN).stdout.strip()
         if not out:
             return killed
         data = json.loads(out)
@@ -222,7 +227,8 @@ def kill_by_keyword(keyword, keep_pids=()):
           "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress")
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                             capture_output=True, text=True, timeout=30).stdout.strip()
+                             capture_output=True, text=True, timeout=30,
+                             creationflags=NOWIN).stdout.strip()
         if not out:
             return killed
         data = json.loads(out)
@@ -335,6 +341,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--interval", type=int, default=30)
     ap.add_argument("--once", action="store_true")
+    ap.add_argument("--tag-rebuild-every", type=int, default=240,
+                    help="每 N 轮重建一次标签明细表（240 轮≈2 小时）")
     ap.add_argument("--stats-every", type=int, default=20,
                     help="每 N 轮重建一次统计库（一轮 30 秒，20 轮≈10 分钟）")
     a = ap.parse_args()
@@ -350,6 +358,11 @@ def main():
     def ev(msg, level="info"):
         log(msg, level)
         events.append({"t": now(), "level": level, "msg": msg})
+
+    pid_path = os.path.join(HERE, "logs", "monitor.pid")
+    os.makedirs(os.path.dirname(pid_path), exist_ok=True)
+    with open(pid_path, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
 
     ev("监控启动", "info")
     for nm in LANES:
@@ -378,7 +391,8 @@ def main():
             ev(f"实例不可达 {down} → 拉起", "warn")
             try:
                 subprocess.run([PY, os.path.join(HERE, "start_instances.py")],
-                               cwd=HERE, capture_output=True, timeout=120)
+                               cwd=HERE, capture_output=True, timeout=120,
+                               creationflags=NOWIN)
             except Exception as e:
                 ev(f"拉起实例失败: {e}", "error")
 
@@ -446,12 +460,26 @@ def main():
             last_cursor["eh"] = cur
 
 
+        # 定期重建标签明细表（gallery_tag），否则统计库只认得旧标签
+        if a.tag_rebuild_every > 0 and rounds % a.tag_rebuild_every == 0:
+            t0 = time.time()
+            try:
+                r = subprocess.run([PY, "-u", os.path.join(HERE, "tag_index.py"), "build"],
+                                   cwd=HERE, capture_output=True, text=True, timeout=1800,
+                                   creationflags=NOWIN)
+                tail = [l for l in (r.stdout or "").splitlines() if "build" in l]
+                ev(f"标签明细表已重建（{time.time()-t0:.0f}s）{tail[-1] if tail else ''}",
+                   "info" if r.returncode == 0 else "error")
+            except Exception as e:
+                ev(f"标签明细表重建异常: {e}", "error")
+
         # 定期重建统计库（仪表盘的聚合表才不会滞后）
         if a.stats_every > 0 and rounds % a.stats_every == 0:
             t0 = time.time()
             try:
                 r = subprocess.run([PY, os.path.join(HERE, "stats.py")],
-                                   cwd=HERE, capture_output=True, text=True, timeout=600)
+                                   cwd=HERE, capture_output=True, text=True, timeout=600,
+                                   creationflags=NOWIN)
                 ok = r.returncode == 0
                 ev(f"统计库{'已刷新' if ok else '刷新失败'}（{time.time()-t0:.0f}s）",
                    "info" if ok else "error")
