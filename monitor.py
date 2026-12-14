@@ -48,14 +48,14 @@ NOWIN = 0x08000000 if os.name == "nt" else 0
 LANES = {
     "eh_list": {
         "cmd": [PY, "-u", "eh_crawler.py", "--pages", "20000", "--max-detail", "0",
-                "--rps", "1.0", "--anon",
-                "--static-ports", "7903,7905,7909", "--top", "1"],
+                "--rps", "0.6", "--anon",
+                "--static-ports", "7905,7909,7911", "--top", "1"],
         "log": "logs/lane-list.log",
         "desc": "E-H 列表（游标翻页）",
     },
     "eh_fav": {
         "cmd": [PY, "-u", "backfill.py",
-                "--ports", "7906,7911",
+                "--ports", "7905,7909,7911",
                 "--threads", "3", "--rps", "1.5"],
         "log": "logs/lane-fav.log",
         "desc": "E-H 收藏数（favcount）",
@@ -346,6 +346,15 @@ def main():
     ap.add_argument("--stats-every", type=int, default=20,
                     help="每 N 轮重建一次统计库（一轮 30 秒，20 轮≈10 分钟）")
     a = ap.parse_args()
+
+    # 单实例锁：keepalive 可能重复拉起，第二个进程直接退出
+    try:
+        import msvcrt
+        _lk = open(os.path.join(HERE, "logs", "monitor.lock"), "a+")
+        msvcrt.locking(_lk.fileno(), msvcrt.LK_NBLCK, 1)
+    except Exception:
+        print("已有 monitor 实例在运行，退出", flush=True)
+        return
 
     lanes = Lanes()
     hist = deque(maxlen=240)
