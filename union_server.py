@@ -353,7 +353,7 @@ const fmt = n => (n==null?'-':Number(n).toLocaleString());
 const $ = s => document.querySelector(s);
 let SP = 1, TP = 1, AP = 1;
 const thumb = r => r.cover ? `<img class="th" loading="lazy" src="${r.cover}" onerror="this.style.visibility='hidden'">` : '';
-let VIEW = localStorage.getItem('uv') || 'table';
+let VIEW = localStorage.getItem('uv') || 'grid';
 function toggleView(){ VIEW = VIEW==='table' ? 'grid' : 'table'; localStorage.setItem('uv', VIEW);
   document.getElementById('vw').textContent = VIEW==='table' ? '卡片视图' : '表格视图'; search(SP); }
 function ph(r){ return `<div class="ph">${r.eh_gid ? 'E-H ' + r.eh_gid : 'JM ' + r.jm_id}</div>`; }
