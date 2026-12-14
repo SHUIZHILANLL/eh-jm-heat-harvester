@@ -57,3 +57,6 @@ monitor.json
 
 # 数据快照打包产物（走 GitHub Release，不入库）
 release/
+
+# 仓库内样本数据（允许）
+!data/sample_*.csv

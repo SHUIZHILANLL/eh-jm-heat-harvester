@@ -1,148 +1,147 @@
-# EH/JM Heat Harvester
+# EH/JM Heat Harvester · 本子元数据与热度数据集
 
-E-Hentai 与 JMComic 的**元数据 + 热度**采集栈。只抓文本元数据与计数指标，不下载图片。
+[![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Data: CC BY-NC-SA 4.0](https://img.shields.io/badge/data-CC%20BY--NC--SA%204.0-lightgrey.svg)](DATA_LICENSE.md)
+[![rows](https://img.shields.io/badge/rows-655k-brightgreen.svg)](#-数据规模)
+[![release](https://img.shields.io/github/v/release/SHUIZHILANLL/eh-jm-heat-harvester?label=data)](https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases)
 
-- E-Hentai：画廊元数据（`api.php` 批量）＋ 收藏数（详情页 `#favcount`）
-- JMComic：专辑详情（浏览 / 点赞 / 评论三维热度）
-- 输出：SQLite + 可搜索的本地 HTML 报表 + 全量 CSV
+E-Hentai 与 JMComic 两个站点的**元数据 + 热度指标**数据集：画廊/专辑的标题、标签、作者、
+页数、评分、收藏数、浏览/点赞/评论、发布时间，以及一套统一的热度打分口径。
+**只抓文本元数据与计数指标，不下载图片。**
 
-## 为什么存在
+> 📦 数据下载 → [Releases](https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases)
+> 📖 字段字典 / 公式 / 局限 → [docs/DATA.md](docs/DATA.md)
+> 🔧 采集栈与工程复盘 → [LEARN.md](LEARN.md)
 
-两家站点的"热度"数据都没有现成的全站库：
+## 数据规模
 
-| 数据 | 现状 |
-|---|---|
-| E-H 元数据 | GitHub 上有若干 dump（`ccloli/e-hentai-db`、HuggingFace 上的 API dump），但**都不含收藏数** |
-| E-H 收藏数 | `api.php` 不返回，只能逐篇抓详情页 → 百万级画廊 = 百万次请求，没人长期维护 |
-| JM 热度 | 接口直接给 `views`/`likes`/`comment_count`，但需要按标签深挖才能覆盖 |
+| 数据集 | 行数 | 列数 | 覆盖 |
+|---|---|---|---|
+| **E-Hentai 画廊** `eh_gallery.csv` | **382,531** | 16 | 收藏数 341,777 条（89%） |
+| **JMComic 专辑** `jm_album.csv` | **272,310** | 14 | 详情（浏览/赞/评论）152,302 条 |
+| **E-H 标签统计** `eh_tags.csv` | **46,081** | 8 | 含命名空间 + 中文译名 |
+| **JM 标签统计** `jm_tags.csv` | **58,443** | 7 | 中文原生标签 |
 
-本项目把这两条链路都跑通了，并记录了下述实测边界。
+时间快照：2026-12-14（JM 全量扫描进行中，数字仍在涨）。
 
-## 实测结论（重要）
+## 下载
 
-| 发现 | 数据 |
-|---|---|
-| 收藏数在详情页 **24%** 处 | 整页 23,240 B / 3.65s → 读到 `#favcount` 即断开 8,192 B / 1.55s，**省 65%** |
-| 列表分页必须用游标 | `?page=N` 无效（永远返回最新 25 条）；真实分页是 `?next=<gid>` |
-| `api.php` 一批 25 条 | 元数据成本 2 请求/25 条，是收藏数的 1/12 |
-| 单 IP 承受能力取决于 IP 是否独享 | 共享机场 IP：0.33 请求/秒即封；独享 AWS IP：2.8 请求/秒无压力 |
-| E-H 封禁是累计判定 | 同一批 IP 连续跑 3 小时后，0.6 rps 也会触发 `banned due to an excessive request rate` |
-| 封禁通常是短时惩罚 | 实测 10–20 分钟后自动解除，长时间不请求即可恢复 |
+| 文件 | 大小 | 说明 |
+|---|---|---|
+| `eh_gallery.csv.gz` | 47 MB | E-H 画廊全明细（解压 158 MB） |
+| `jm_album.csv.gz` | 22 MB | JM 专辑全明细（解压 74 MB） |
+| `eh_tags.csv.gz` | 1.1 MB | E-H 标签聚合 |
+| `jm_tags.csv.gz` | 1.1 MB | JM 标签聚合 |
+| `sample_eh.csv` / `sample_jm.csv` | 0.2 MB | 仓库内 300 行样本，GitHub 可直接预览 |
 
-结论：**吞吐上限 = 独立出口 IP 数 × 单 IP 安全速率**，与代码优化无关。
+👉 https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases
 
-## 架构
+## 快速上手
 
-```
-                    ┌── proxy_pool.py ── 节点池（按 /24 去重，封禁自动换段）
-采集调度            │
-  supervise.py ─────┼── eh_crawler.py ── 列表游标 → api.php 批量 → 详情页 favcount
-  batch_crawl.ps1   │
-  favcount_batch.ps1└── backfill.py ──── 多端口/多线程补 favcount（流式早停）
+```python
+import pandas as pd
 
-JM 侧
-  jm_sweep.py ── 标签深挖（分类/榜单重复度高，tag 才有深度）
-  jm_crawler.py ─ 专辑详情（views/likes/comments）
+eh = pd.read_csv("eh_gallery.csv")
+eh["posted"] = pd.to_datetime(eh["posted"])
 
-输出
-  report.py ── 单文件 HTML（搜索/排序/分页/缩略图）
-  report_server.py ── 本地服务，页面自动刷新
-  export.py ── 全量 CSV
-  status.py ── 一行看全部状态
-  tag_index.py ── 标签拆表 + 中文翻译 + 热度聚合
-```
+# 收藏数最高的 20 个画廊
+eh.nlargest(20, "favs")[["title", "favs", "rating", "pages", "url"]]
 
-## 快速开始
+# 2025 年发布、页数 > 50 的作品
+eh[(eh["posted"].dt.year == 2025) & (eh["pages"] > 50)].head()
 
-```powershell
-pip install requests jmcomic
-$env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'
-
-# 1. 代理（任选其一）
-#    a) 本地已有 Clash/mihomo：改 proxy_pool.py 里的 DEF_MIXED / DEF_CTRL
-#    b) 用订阅：python sub_import.py --limit 12   生成 clash_run3/config.yaml
-python node_probe.py --ban-test        # 测哪些出口能访问 E-H、favcount 是否可读
-
-# 2. 采集
-python eh_crawler.py --pages 300 --max-detail 0   # 列表（元数据）
-python backfill.py --ports 7892,7893 --threads 3   # 收藏数
-python jm_sweep.py --pages 4 --max-tags 120 --detail 2000   # JM 标签深挖 + 详情
-
-# 3. 查看
-python report.py --open                # 生成 report.html
-python report_server.py --port 8770    # 或起服务，页面自动刷新
-python export.py                       # 全量 CSV
-python status.py                       # 状态面板
+# 标签筛选（tags 是 "female:big breasts | language:chinese" 的串）
+eh[eh["tags"].str.contains("language:chinese", na=False)]
 ```
 
-### E-H cookie（可选，显著提升配额）
+```python
+# JM 专辑
+jm = pd.read_csv("jm_album.csv")
+jm.nlargest(20, "likes")[["name", "authors", "views", "likes", "views"]]
 
-匿名请求是限速的首选目标。登录后配额更高：
-
+# 标签榜
+t = pd.read_csv("jm_tags.csv")
+t.head(30)          # 已按 heat 降序
 ```
-cookies.txt:  ipb_member_id=<值>; ipb_pass_hash=<值>
-```
 
-`grab_cookies.py` 可以从本机 Firefox / Edge / Chrome 自动提取（需要浏览器未运行以解除文件锁）。
-`exhentai.org` 还需要 `igneous` 与 `sk`。
+> 也可以用 DuckDB 直接查 gz：`SELECT * FROM read_csv_auto('eh_gallery.csv.gz') LIMIT 10`
+
+## 字段速览
+
+**eh_gallery.csv**
+`rank, heat, gid, token, title, title_jpn, category, uploader, posted, pages, rating, torrents, favs, tags, thumb, url`
+
+**jm_album.csv**
+`rank, heat, album_id, name, authors, tags, category, pages, views, likes, comments, pub_date, cover, url`
+
+**eh_tags.csv**
+`rank, namespace, tag, zh, galleries, favs, avg_rating, avg_pages, heat`
+
+**jm_tags.csv**
+`rank, tag, albums, views, likes, comments, heat`
+
+完整字典、类型、取值 → **[docs/DATA.md](docs/DATA.md)**
 
 ## 热度公式
 
+两站量纲不同（E-H 看 favs/rating，JM 看 views/likes/comments），各自算完**不能直接横比**。
+
 ```
-E-H: (0.55·log1p(favs×3) + 0.20·贝叶斯(rating)/10·log1p(favs+50)
-      + 0.15·log1p(pages) + 0.10·log1p(torrents×5)) × (1 + 天数/45)^-1
+# E-H
+votes = min(favs,500);  bayes = votes/(votes+200)*rating + 200/(votes+200)*7.0
+heat  = (0.55*ln(1+favs*3) + 0.20*(bayes/10)*ln(1+favs+50)
+        + 0.15*ln(1+pages) + 0.10*ln(1+torrents*5)) * (1+天数/45)^-1
 
-JM : (0.45·log1p(views) + 0.40·log1p(likes×8) + 0.15·log1p(comments×20))
-      × (1 + 天数/90)^-1
+# JM
+heat  = (0.45*ln(1+views) + 0.40*ln(1+likes*8) + 0.15*ln(1+comments*20))
+        * (1+天数/90)^-1
 ```
 
-贝叶斯评分用于压制"3 票 5.0 分"的虚高；时间半衰让老作品自然退场。
-`snapshot` 表每次抓取存一行，两次快照相减即得**真实增量热度**（累计值只能反映历史）。
+对数压尾 + 贝叶斯评分 + 时间衰减。跨站统一排名用**站内百分位 → `0.7*max + 0.3*avg`**
+（见 `union_build.py`）。
 
-## 文件清单
+## 仓库结构
 
-| 文件 | 作用 |
+```
+├── eh_crawler.py       E-H 列表游标 → api.php 批量(25/批) → 详情页 favcount
+├── backfill.py         favcount 并行补采（流式早停，读 24% 即断，省 65% 流量）
+├── jm_crawler.py       JM 详情（views/likes/comments）
+├── jm_full.py          JM 全量扫描：全部标签翻到底（mr/mv/tf 三排序，125 页上限）
+├── union_build.py      E-H+JM 合并成「作品」层（标题归一化 + title_jpn + 相似度）
+├── union_match2.py     二级匹配：标签译文转繁对齐 + 作者 + 页数 + 标题相似度
+├── union_server.py     跨站统一库的 Web/API（搜索/榜单/标签/作者/质量）
+├── dashboard.py        统计库 + 监控页（8770）
+├── monitor.py          通道巡检、断点续跑、自动重启
+├── export.py           CSV 导出（全量）
+├── pack_release.py     gzip 打包 → GitHub Release 上传
+├── docs/DATA.md        数据字典
+├── LEARN.md            工程复盘（实测边界、踩坑）
+└── data/               300 行样本 + dataset_stats.json
+```
+
+## 采集要点（实测）
+
+| 发现 | 数据 |
 |---|---|
-| `node_probe.py` | 出口探测：延迟/出口IP/封禁/451/favcount 可读性 |
-| `proxy_pool.py` | 节点池：`/24` 去重、封禁冷宫、自动换段 |
-| `sub_import.py` | vless/ss 订阅 → mihomo 配置 + 每节点一个监听端口 |
-| `grab_cookies.py` | 从本机浏览器提取 E-H cookie |
-| `eh_crawler.py` | E-H 采集主程（游标分片、自适应降速） |
-| `backfill.py` | favcount 并行补采（流式早停 + 熔断） |
-| `tag_index.py` | 标签拆表 + 中文翻译库 + 聚合热度 |
-| `jm_crawler.py` | JM 采集（榜单/分类/标签 + 详情） |
-| `jm_sweep.py` | JM 标签深挖 |
-| `supervise.py` | 常驻自愈循环（列表与 favcount 并行） |
-| `report.py` / `report_server.py` | HTML 报表 / 本地服务 |
-| `export.py` | 全量 CSV 导出 |
-| `status.py` | 状态面板 |
-| `daily.py` / `run_daily.ps1` | 每日快照 + 增量报告 |
-| `batch_crawl.ps1` / `favcount_batch.ps1` | 低频批处理（计划任务用） |
+| 收藏数在详情页 **24%** 处 | 整页 23,240 B / 3.65s → 读到 `#favcount` 即断 8,192 B / 1.55s，**省 65%** |
+| 列表分页必须用游标 | `?page=N` 无效（永远返回最新 25 条），真实分页是 `?next=<gid>` |
+| `api.php` 一批 25 条 | 元数据成本 2 请求/25 条，是收藏数的 1/12 |
+| E-H 封禁按 IP 累计 | 共享机场 IP 0.33 rps 就封；独享 IP 2.8 rps 无压力；同一 IP 跑 3 小时后 0.6 rps 也会被封 |
+| JM 没有限速 | 唯一要防的是搜索接口 `total` 封顶 10,000（= 125 页）；之前只翻 10 页所以“看起来饱和”了 |
+| JM 标签全量扫描 | 12 线程 17 条/秒新增，错误 0 |
 
-## 数据表
+## 许可
 
-```sql
--- E-H
-gallery(gid, token, title, title_jpn, category, uploader, posted, filecount,
-        rating, torrents, favs, tags, detail_ts, raw)
-snapshot(gid, ts, favs, rating)          -- 增量热度来源
-gallery_tag(gid, ns, tag)                -- 标签关系表
-tag_ns(ns, tag, zh)                      -- 中文翻译
+- **代码**：MIT — [LICENSE](LICENSE)
+- **数据**：CC BY-NC-SA 4.0 — [DATA_LICENSE.md](DATA_LICENSE.md)
 
--- JM
-album(album_id, name, authors, tags, works, actors, category, page_count,
-      views, likes, comments, adddate, update_at, pub_date, detail_ts)
-snapshot(album_id, ts, views, likes)
-jm_tag(album_id, tag)
+数据来源为两站的公开元数据接口，标题/标签/作者/图片版权归原站点及原作者所有，
+本仓库只整理公开的计数指标与文本标签，供研究统计用途。
+
+## Citation
+
 ```
-
-## 注意事项
-
-1. **凭据不要提交**：`cookies.txt`、订阅文件、`clash_run*/` 含账号与节点密钥，已在 `.gitignore`。
-2. **限速是硬约束**：E-H 的封禁按 IP 累计，靠加 IP 而不是调参。单机合理产能约 1.5 万条/小时。
-3. **标签翻译库**：`db.text.json` 需自行从 [EhTagTranslation](https://github.com/EhTagTranslation/Database/releases) 下载，放同目录后 `python tag_index.py zh`。
-4. **只抓元数据**：图片、种子、归档一律不下载；需要图片用 `gallery-dl` 另配。
-
-## 免责
-
-仅用于个人学习与研究用途的元数据统计。请遵守目标站点的使用条款，控制请求频率。
+SHUIZHILANLL. (2026). EH/JM Heat Harvester — E-Hentai & JMComic metadata and
+popularity dataset [Data set]. GitHub.
+https://github.com/SHUIZHILANLL/eh-jm-heat-harvester
+```
