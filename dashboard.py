@@ -206,6 +206,7 @@ footer{color:#5f6b82;font-size:12px;padding:22px}
 <div class="kpis" id="kpi"></div>
 <h2>采集通道</h2><table id="lanes"></table>
 <h2>出口端口</h2><table id="ports"></table>
+<h2>JM 全量扫描（jm_full，独立进程）</h2><div id="jmfull" class="dim">无数据</div>
 <h2>事件流</h2><table id="events"></table>
 <footer>每 5 秒自动刷新 · 数据源 monitor.json · 监控进程 monitor.py（30 秒一轮，自动重启通道/代理）</footer>
 <script>
@@ -245,6 +246,20 @@ fetch('/monitor.json?_=' + Date.now()).then(r=>r.json()).then(d=>{
     ? '<tr><th>端口</th><th>状态</th></tr>' + rows.map(([p,v])=>
         `<tr><td>${p}</td><td class="${v==='ok'?'ok':'bad'}">${v}</td></tr>`).join('')
     : '<tr><td colspan=2 class="dim">尚未探测（监控每 10 分钟探一次）</td></tr>';
+
+  const jf = d.jm_full;
+  if (jf) {
+    document.getElementById('jmfull').innerHTML = `<div class="kpis">
+      <div class="card"><b>${fmt(jf.albums)}</b><span>库内专辑</span></div>
+      <div class="card"><b>+${fmt(jf.new)}</b><span>本轮新增</span></div>
+      <div class="card"><b>${jf.rate_new_ps}/s</b><span>新增速率</span></div>
+      <div class="card"><b>${jf.rate_req_ps}/s</b><span>请求速率</span></div>
+      <div class="card"><b>${fmt(jf.done)} / ${fmt(jf.total)}</b><span>标签任务</span></div>
+      <div class="card"><b>${jf.err}</b><span>错误</span></div>
+    </div><div class="dim">阶段 ${jf.phase} · 已运行 ${jf.elapsed_s}s · ${jf.threads} 线程 · 请求 ${fmt(jf.req)} · 页 ${fmt(jf.pages)} · 更新 ${new Date(jf.ts*1000).toLocaleTimeString()}</div>`;
+  } else {
+    document.getElementById('jmfull').textContent = '无数据（jm_full 未在跑或未写状态）';
+  }
 
   document.getElementById('events').innerHTML =
     '<tr><th>时间</th><th>级别</th><th>事件</th></tr>' +
