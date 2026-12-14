@@ -78,6 +78,8 @@ def main():
     # 同步到 union.db
     u = sqlite3.connect(UN, timeout=120)
     u.execute("PRAGMA busy_timeout=60000")
+    u.execute("CREATE INDEX IF NOT EXISTS idx_w_eh_gid ON work(eh_gid)")
+    u.commit()
     c = sqlite3.connect(EH, timeout=60)
     maps = c.execute("SELECT gid, thumb FROM gallery WHERE thumb IS NOT NULL AND thumb!=''").fetchall()
     c.close()
