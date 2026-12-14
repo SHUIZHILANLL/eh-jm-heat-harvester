@@ -297,7 +297,7 @@ class Store:
         self.c = sqlite3.connect(path, timeout=30)
         try:
             self.c.execute("PRAGMA journal_mode=WAL")
-            self.c.execute("PRAGMA busy_timeout=15000")
+            self.c.execute("PRAGMA busy_timeout=60000")
         except sqlite3.OperationalError:
             pass
         self.c.executescript(DDL)

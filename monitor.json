@@ -1,38 +1,38 @@
 {
- "updated": "2026-12-10 23:59:11",
- "round": 343,
+ "updated": "2026-12-14 19:43:30",
+ "round": 3,
  "stats": {
-  "eh_total": 277506,
-  "eh_favs": 169146,
-  "eh_cursor": 4019436,
-  "eh_pending": 93247,
-  "jm_total": 120032,
-  "jm_detail": 116856
+  "eh_total": 363456,
+  "eh_favs": 335644,
+  "eh_cursor": 3871795,
+  "eh_pending": 27812,
+  "jm_total": 128603,
+  "jm_detail": 124855
  },
  "rate_per_s": {
-  "eh_total": 0.0,
+  "eh_total": 2.5,
   "eh_favs": 0.0,
-  "jm_total": 0.41,
-  "jm_detail": 0.01
+  "jm_total": 0.0,
+  "jm_detail": 0.0
  },
  "lanes": {
   "eh_list": {
    "alive": false,
    "paused": true,
-   "pause_left_s": 2334,
+   "pause_left_s": 8568,
    "restarts": 1,
    "desc": "E-H 列表（游标翻页）"
   },
   "eh_fav": {
    "alive": false,
    "paused": true,
-   "pause_left_s": 2334,
+   "pause_left_s": 8568,
    "restarts": 1,
    "desc": "E-H 收藏数（favcount）"
   },
   "jm": {
-   "alive": true,
-   "restarts": 2,
+   "alive": false,
+   "restarts": 1,
    "external": false,
    "stall_s": 0,
    "desc": "JM 标签深挖 + 详情（扩覆盖）"
@@ -44,686 +44,58 @@
   "9092": true
  },
  "ports": {
-  "7892": "banned",
-  "7893": "banned",
-  "7894": "banned",
+  "7892": "fail",
+  "7893": "fail",
+  "7894": "fail",
   "7898": "banned",
-  "7903": "ok",
+  "7903": "banned",
   "7905": "ok",
-  "7906": "banned",
-  "7908": "ok",
-  "7909": "banned",
-  "7910": "ok",
+  "7906": "ok",
+  "7908": "banned",
+  "7909": "ok",
+  "7910": "banned",
   "7911": "banned",
   "7912": "banned"
  },
  "events": [
   {
-   "t": "2026-12-10 22:25:51",
+   "t": "2026-12-14 19:42:01",
    "level": "info",
-   "msg": "统计库已刷新（21s）"
+   "msg": "监控启动"
   },
   {
-   "t": "2026-12-10 22:26:54",
+   "t": "2026-12-14 19:42:28",
    "level": "warn",
-   "msg": "端口异常 9 个: [7892, 7893, 7894, 7898, 7905, 7906]"
-  },
-  {
-   "t": "2026-12-10 22:31:53",
-   "level": "info",
-   "msg": "统计库已刷新（19s）"
-  },
-  {
-   "t": "2026-12-10 22:38:11",
-   "level": "warn",
-   "msg": "端口异常 10 个: [7892, 7893, 7894, 7898, 7903, 7906]"
-  },
-  {
-   "t": "2026-12-10 22:38:31",
-   "level": "info",
-   "msg": "统计库已刷新（20s）"
-  },
-  {
-   "t": "2026-12-10 22:44:01",
-   "level": "info",
-   "msg": "统计库已刷新（20s）"
-  },
-  {
-   "t": "2026-12-10 22:49:38",
-   "level": "warn",
-   "msg": "端口异常 12 个: [7892, 7893, 7894, 7898, 7903, 7905]"
-  },
-  {
-   "t": "2026-12-10 22:50:29",
-   "level": "info",
-   "msg": "统计库已刷新（20s）"
-  },
-  {
-   "t": "2026-12-10 22:55:59",
-   "level": "info",
-   "msg": "统计库已刷新（19s）"
-  },
-  {
-   "t": "2026-12-10 23:01:04",
-   "level": "warn",
-   "msg": "端口异常 12 个: [7892, 7893, 7894, 7898, 7903, 7905]"
-  },
-  {
-   "t": "2026-12-10 23:02:34",
-   "level": "info",
-   "msg": "统计库已刷新（27s）"
-  },
-  {
-   "t": "2026-12-10 23:08:17",
-   "level": "info",
-   "msg": "统计库已刷新（27s）"
-  },
-  {
-   "t": "2026-12-10 23:12:31",
-   "level": "warn",
-   "msg": "端口异常 12 个: [7892, 7893, 7894, 7898, 7903, 7905]"
-  },
-  {
-   "t": "2026-12-10 23:15:04",
-   "level": "info",
-   "msg": "统计库已刷新（27s）"
-  },
-  {
-   "t": "2026-12-10 23:20:47",
-   "level": "info",
-   "msg": "统计库已刷新（28s）"
-  },
-  {
-   "t": "2026-12-10 23:23:55",
-   "level": "warn",
-   "msg": "端口异常 10 个: [7892, 7893, 7894, 7898, 7903, 7905]"
-  },
-  {
-   "t": "2026-12-10 23:27:32",
-   "level": "info",
-   "msg": "统计库已刷新（28s）"
-  },
-  {
-   "t": "2026-12-10 23:33:27",
-   "level": "info",
-   "msg": "统计库已刷新（39s）"
-  },
-  {
-   "t": "2026-12-10 23:34:49",
-   "level": "warn",
-   "msg": "端口异常 12 个: [7892, 7893, 7894, 7898, 7903, 7905]"
-  },
-  {
-   "t": "2026-12-10 23:39:54",
-   "level": "info",
-   "msg": "统计库已刷新（20s）"
-  },
-  {
-   "t": "2026-12-10 23:45:49",
-   "level": "warn",
-   "msg": "端口异常 11 个: [7892, 7893, 7894, 7898, 7903, 7905]"
-  },
-  {
-   "t": "2026-12-10 23:46:11",
-   "level": "info",
-   "msg": "统计库已刷新（22s）"
-  },
-  {
-   "t": "2026-12-10 23:51:42",
-   "level": "info",
-   "msg": "统计库已刷新（21s）"
-  },
-  {
-   "t": "2026-12-10 23:56:15",
-   "level": "warn",
-   "msg": "端口异常 8 个: [7892, 7893, 7894, 7898, 7906, 7909]"
-  },
-  {
-   "t": "2026-12-10 23:57:37",
-   "level": "info",
-   "msg": "统计库已刷新（18s）"
+   "msg": "端口异常 9 个: [7892, 7893, 7894, 7898, 7903, 7908]"
   }
  ],
  "history": [
   {
-   "t": "23:23:55",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
+   "t": "19:42:28",
+   "eh_total": 363231,
+   "eh_favs": 335644,
+   "eh_cursor": 3872184,
+   "eh_pending": 27587,
+   "jm_total": 128603,
+   "jm_detail": 124855
   },
   {
-   "t": "23:24:26",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
+   "t": "19:42:59",
+   "eh_total": 363456,
+   "eh_favs": 335644,
+   "eh_cursor": 3871795,
+   "eh_pending": 27812,
+   "jm_total": 128603,
+   "jm_detail": 124855
   },
   {
-   "t": "23:24:58",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:25:29",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:26:01",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:26:32",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:27:32",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:28:03",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:28:35",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:29:06",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:29:38",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:30:09",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:30:41",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120029,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:31:12",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:31:44",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:32:15",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:33:27",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:34:49",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:35:20",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:35:52",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:36:24",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:36:56",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:37:27",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:37:59",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:38:31",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:39:02",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:39:54",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:40:24",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:40:56",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:41:27",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:41:58",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:42:29",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:43:00",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:43:31",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:44:02",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:44:32",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:46:11",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120030,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:46:42",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:47:13",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:47:44",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:48:15",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:48:46",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:49:17",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:49:48",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:50:19",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:50:50",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:51:42",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:52:13",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:52:44",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:53:15",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:53:46",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:54:16",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:54:48",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:55:19",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:56:15",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:56:47",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:57:37",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:58:08",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:58:40",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
-  },
-  {
-   "t": "23:59:11",
-   "eh_total": 277506,
-   "eh_favs": 169146,
-   "eh_cursor": 4019436,
-   "eh_pending": 93247,
-   "jm_total": 120032,
-   "jm_detail": 116856
+   "t": "19:43:30",
+   "eh_total": 363456,
+   "eh_favs": 335644,
+   "eh_cursor": 3871795,
+   "eh_pending": 27812,
+   "jm_total": 128603,
+   "jm_detail": 124855
   }
  ]
 }
