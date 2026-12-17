@@ -23,7 +23,7 @@ import time
 import requests
 
 DEF_CTRL = "http://127.0.0.1:9090"
-DEF_GROUP = "PROXY"
+DEF_GROUP = os.environ.get("EH_PROXY_GROUP", "")   # 订阅里的代理组名，留空=自动选第一个
 DEF_MIXED = "http://127.0.0.1:7890"
 POOL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nodes_pool.json")
 SECRET_FILE = os.path.join(

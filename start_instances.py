@@ -4,7 +4,7 @@ import time
 
 import requests
 
-BASE = r"<REPO>"
+BASE = os.path.dirname(os.path.abspath(__file__))
 EXE = os.path.join(BASE, "eh-mihomo.exe")   # 专用副本，避免与 Clash Verge 抢内核
 TARGETS = [("clash_run", "9090"), ("clash_run2", "9091"),
            ("clash_run3", "9092"), ("clash_run4", "9093")]

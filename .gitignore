@@ -2,7 +2,6 @@
 cookies.txt
 cookies.txt.template
 secrets.local.txt
-sub.txt
 sub_*.txt
 *secret*.txt
 *.token
