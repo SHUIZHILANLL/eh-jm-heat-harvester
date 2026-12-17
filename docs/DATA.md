@@ -14,10 +14,10 @@
 
 | 附件 | 解压后 | 大小 | 说明 |
 |---|---|---|---|
-| `eh_gallery.csv.gz` | `eh_gallery.csv` | 47 MB → 158 MB | E-H 画廊全明细，一行一个画廊 |
-| `jm_album.csv.gz` | `jm_album.csv` | 22 MB → 74 MB | JM 专辑全明细，一行一个专辑 |
-| `eh_tags.csv.gz` | `eh_tags.csv` | 1.1 MB | E-H 标签统计（46,081 个） |
-| `jm_tags.csv.gz` | `jm_tags.csv` | 1.1 MB | JM 标签统计（58,443 个） |
+| `eh_gallery.csv.gz` | `eh_gallery.csv` | 62 MB → 198 MB | E-H 画廊全明细，一行一个画廊 |
+| `jm_album.csv.gz` | `jm_album.csv` | 26 MB → 81 MB | JM 专辑全明细，一行一个专辑 |
+| `eh_tags.csv.gz` | `eh_tags.csv` | 1.1 MB | E-H 标签统计（50,712 个） |
+| `jm_tags.csv.gz` | `jm_tags.csv` | 1.1 MB | JM 标签统计（63,423 个） |
 
 解压：
 
@@ -34,8 +34,8 @@ gzip -d *.gz                 # macOS / Linux / Git Bash
 
 ```json
 {
-  "ehentai": { "galleries": 382531, "with_favcount": 341777, "tags": 46081 },
-  "jmcomic": { "albums": 272310, "with_detail": 152302, "tags": 58443 }
+  "ehentai": { "galleries": 477961, "with_favcount": 386006, "tags": 50712 },
+  "jmcomic": { "albums": 289318, "with_detail": 259213, "tags": 63423 }
 }
 ```
 
@@ -136,7 +136,7 @@ heat = base * (1 + 发布天数/90)^-1
 
 ## 5. 已知局限
 
-1. **E-H 覆盖率不是全站**。E-H 的 `gallery` 表 382,531 条，估计全站 88 万条左右，覆盖率约 43%。原因是 E-H 按 IP 限速（收藏数只能逐页抓），吞吐上限 = 出口 IP 数 × 单 IP 安全速率。
+1. **E-H 覆盖率不是全站**。E-H 的 `gallery` 表 477,961 条，估计全站 88 万条左右，覆盖率约 43%。原因是 E-H 按 IP 限速（收藏数只能逐页抓），吞吐上限 = 出口 IP 数 × 单 IP 安全速率。
 2. **E-H 缩略图只覆盖约 3%**（11,948 条）。E-H 缩略图 URL 带随机串，不能拼，必须调 `api.php`；接口配额紧。JM 封面 100% 可用（URL 可拼）。
 3. **E-H `favs` 缺失行为 0**，不是真实 0。筛选时用 `favs > 0`。
 4. **JM 的 `category` 大多为空**：JM 分类是字典结构，未规范化。

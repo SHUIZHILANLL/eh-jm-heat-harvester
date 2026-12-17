@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Data: CC BY-NC-SA 4.0](https://img.shields.io/badge/data-CC%20BY--NC--SA%204.0-lightgrey.svg)](DATA_LICENSE.md)
-[![rows](https://img.shields.io/badge/rows-655k-brightgreen.svg)](#-数据规模)
+[![rows](https://img.shields.io/badge/rows-767k-brightgreen.svg)](#-数据规模)
 [![release](https://img.shields.io/github/v/release/SHUIZHILANLL/eh-jm-heat-harvester?label=data)](https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases)
 
 E-Hentai 与 JMComic 两个站点的**元数据 + 热度指标**数据集：画廊/专辑的标题、标签、作者、
@@ -17,10 +17,10 @@ E-Hentai 与 JMComic 两个站点的**元数据 + 热度指标**数据集：画�
 
 | 数据集 | 行数 | 列数 | 覆盖 |
 |---|---|---|---|
-| **E-Hentai 画廊** `eh_gallery.csv` | **382,531** | 16 | 收藏数 341,777 条（89%） |
-| **JMComic 专辑** `jm_album.csv` | **272,310** | 14 | 详情（浏览/赞/评论）152,302 条 |
-| **E-H 标签统计** `eh_tags.csv` | **46,081** | 8 | 含命名空间 + 中文译名 |
-| **JM 标签统计** `jm_tags.csv` | **58,443** | 7 | 中文原生标签 |
+| **E-Hentai 画廊** `eh_gallery.csv` | **477,961** | 16 | 收藏数 386,006 条（81%） |
+| **JMComic 专辑** `jm_album.csv` | **289,318** | 14 | 详情（浏览/赞/评论）259,213 条（90%） |
+| **E-H 标签统计** `eh_tags.csv` | **50,712** | 8 | 含命名空间 + 中文译名 |
+| **JM 标签统计** `jm_tags.csv` | **63,423** | 7 | 中文原生标签 |
 
 时间快照：2026-12-14（JM 全量扫描进行中，数字仍在涨）。
 
@@ -28,10 +28,10 @@ E-Hentai 与 JMComic 两个站点的**元数据 + 热度指标**数据集：画�
 
 | 文件 | 大小 | 说明 |
 |---|---|---|
-| `eh_gallery.csv.gz` | 47 MB | E-H 画廊全明细（解压 158 MB） |
-| `jm_album.csv.gz` | 22 MB | JM 专辑全明细（解压 74 MB） |
-| `eh_tags.csv.gz` | 1.1 MB | E-H 标签聚合 |
-| `jm_tags.csv.gz` | 1.1 MB | JM 标签聚合 |
+| `eh_gallery.csv.gz` | 62 MB | E-H 画廊全明细（解压 158 MB） |
+| `jm_album.csv.gz` | 26 MB | JM 专辑全明细（解压 74 MB） |
+| `eh_tags.csv.gz` | 1.3 MB | E-H 标签聚合 |
+| `jm_tags.csv.gz` | 1.2 MB | JM 标签聚合 |
 | `sample_eh.csv` / `sample_jm.csv` | 0.2 MB | 仓库内 300 行样本，GitHub 可直接预览 |
 
 👉 https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases
