@@ -49,22 +49,22 @@ LANES = {
     "eh_list": {
         "cmd": [PY, "-u", "eh_crawler.py", "--pages", "20000", "--max-detail", "0",
                 "--rps", "0.6", "--anon",
-                "--static-ports", "7905,7909,7911", "--top", "1"],
+                "--static-ports", "7894,7898,7906,7908,7910,7911", "--top", "1"],
         "log": "logs/lane-list.log",
         "desc": "E-H 列表（游标翻页）",
     },
     "eh_fav": {
         "cmd": [PY, "-u", "backfill.py",
-                "--ports", "7905,7909,7911",
+                "--ports", "7894,7898,7906,7908,7910,7911",
                 "--threads", "3", "--rps", "1.5"],
         "log": "logs/lane-fav.log",
         "desc": "E-H 收藏数（favcount）",
     },
     "jm": {
-        "cmd": [PY, "-u", "jm_sweep.py", "--pages", "10", "--max-tags", "600",
-                "--detail", "4000"],
+        "cmd": [PY, "-u", "jm_crawler.py", "--detail", "300000",
+                "--workers", "24", "--rps", "8"],
         "log": "logs/lane-jm.log",
-        "desc": "JM 标签深挖 + 详情（扩覆盖）",
+        "desc": "JM 专辑详情回填（views/likes/comments）",
     },
 }
 
