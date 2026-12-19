@@ -20,10 +20,12 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "union.db")
 
+RATE_EXPR = "(CASE WHEN w.views > 0 AND w.likes <= w.views THEN CAST(w.likes AS REAL) / w.views ELSE 0 END)"
+RATE_SEL = "CASE WHEN w.views > 0 AND w.likes <= w.views THEN ROUND(CAST(w.likes AS REAL) / w.views, 5) ELSE NULL END AS like_rate"
 SORTS = {"heat": "w.heat_pct", "favs": "w.favs", "views": "w.views",
          "likes": "w.likes", "comments": "w.comments", "rating": "w.rating",
          "bayes": "w.bayes", "pages": "w.pages", "year": "w.year",
-         "posted": "w.posted"}
+         "posted": "w.posted", "like_rate": RATE_EXPR}
 
 
 def conn():
@@ -107,12 +109,16 @@ def api_search(p):
         where.append("w.year >= ?"); args.append(int(p["year_min"][0]))
     if p.get("year_max"):
         where.append("w.year <= ?"); args.append(int(p["year_max"][0]))
+    if p.get("min_views"):
+        where.append("w.views >= ?"); args.append(int(p["min_views"][0]))
+    elif p.get("sort", ["heat"])[0] == "like_rate":
+        where.append("w.views >= ?"); args.append(1000)
 
     w = ("WHERE " + " AND ".join(where)) if where else ""
     rows = qall(f"""SELECT w.work_id, w.title, w.title_eh, w.title_jm, w.pages, w.year,
                            w.posted, w.eh_gid, w.jm_id, w.cover, w.n_sites, w.n_tags,
                            w.favs, w.views, w.likes, w.comments, w.rating, w.bayes,
-                           w.heat, w.heat_pct, w.lang
+                           w.heat, w.heat_pct, w.lang, {RATE_SEL}
                     FROM work w {w} ORDER BY {sort} {direction} LIMIT ? OFFSET ?""",
                 tuple(args) + (size, (page - 1) * size))
     total = q1(f"SELECT COUNT(*) n FROM work w {w}", tuple(args)).get("n", 0)
@@ -171,9 +177,13 @@ def api_leaderboard(p):
             where.append("EXISTS (SELECT 1 FROM work_tag t WHERE t.work_id=w.work_id "
                          "AND (t.tag=? OR t.zh=?))")
             args += [tag, tag]
+    if p.get("min_views"):
+        where.append("w.views >= ?"); args.append(int(p["min_views"][0]))
+    elif p.get("sort", ["heat"])[0] == "like_rate":
+        where.append("w.views >= ?"); args.append(1000)
     w = ("WHERE " + " AND ".join(where)) if where else ""
     rows = qall(f"""SELECT w.work_id,w.title,w.title_eh,w.title_jm,w.pages,w.year,w.eh_gid,w.jm_id,
-                    w.cover,w.n_sites,w.favs,w.views,w.likes,w.rating,w.heat,w.heat_pct
+                    w.cover,w.n_sites,w.favs,w.views,w.likes,w.rating,w.heat,w.heat_pct, {RATE_SEL}
                     FROM work w {w} ORDER BY {sort} DESC LIMIT ?""", tuple(args) + (top,))
     return {"rows": rows, "window": window, "site": site, "tag": tag}
 
@@ -334,18 +344,20 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#1c2
 <select id="tm"><option value="and">标签 AND</option><option value="or">标签 OR</option></select>
 <select id="st"><option value="both">两站</option><option value="eh">仅 E-H</option><option value="jm">仅 JM</option></select>
 <select id="so"><option value="heat">按热度分位</option><option value="favs">按收藏</option><option value="views">按浏览</option>
-<option value="likes">按点赞</option><option value="bayes">按贝叶斯评分</option><option value="pages">按页数</option><option value="year">按年份</option></select>
+<option value="likes">按点赞</option><option value="like_rate">按点赞率（赞/浏览）</option><option value="bayes">按贝叶斯评分</option><option value="pages">按页数</option><option value="year">按年份</option></select>
 <select id="dr"><option value="desc">↓ 降序</option><option value="asc">↑ 升序</option></select>
 <button onclick="search(1)">搜索</button><button id="vw" onclick="toggleView()">卡片视图</button></div>
 <div class="bar">页数 <input id="pmin" type="number" placeholder="min"> – <input id="pmax" type="number" placeholder="max">
 评分≥ <input id="rmin" type="number" step="0.1" placeholder="如 4.5">
 年份 <input id="ymin" type="number" placeholder="2015"> – <input id="ymax" type="number" placeholder="2026">
+浏览≥ <input id="vmin" type="number" placeholder="1000">
 <span class="dim" id="info"></span> <span id="achip"></span></div>
 <table id="rest"></table><div id="pg" class="bar"></div></div>
 
 <div class="panel" id="p-b">
 <div class="bar"><select id="bw"><option value="all">总榜</option><option value="year">年榜</option><option value="month">月榜</option><option value="week">周榜</option></select>
 <select id="bs"><option value="both">两站</option><option value="eh">仅 E-H</option><option value="jm">仅 JM</option></select>
+<select id="bso"><option value="heat">按热度分位</option><option value="like_rate">按点赞率</option><option value="likes">按点赞</option><option value="views">按浏览</option></select>
 <input id="bt" placeholder="按标签切分，如 female:big breasts 或 純愛" style="min-width:220px">
 <button onclick="board()">查看</button></div><table id="restb"></table></div>
 
@@ -375,9 +387,10 @@ function badge(r){ return r.n_sites>1 ? '<span class="badge">两站</span>' :
 function card(r){
   const im = r.cover ? `<img loading="lazy" src="${r.cover}" onerror="this.style.opacity=0.08">` : ph(r);
   const m = r.eh_gid ? `收藏 ${fmt(r.favs)}` : `浏览 ${fmt(r.views)}`;
+  const rt = (r.like_rate!=null) ? ` · 赞率 ${(r.like_rate*100).toFixed(1)}%` : '';
   return `<div class="cd" onclick="detail(${r.work_id})">${badge(r)}${im}
     <div class="t" title="${txt(r.title)}">${txt(r.title)}</div>
-    <div class="m"><span>${m}</span><span>${r.pages||'-'}页</span></div></div>`;
+    <div class="m"><span>${m}${rt}</span><span>${r.pages||'-'}页</span></div></div>`;
 }
 async function detail(id){
   const d = await (await fetch('/api/work/'+id)).json();
@@ -391,10 +404,11 @@ async function detail(id){
       <div class="dim">作者：${d.authors.map(a=>`<a href="javascript:void(0)" onclick="closeDetail();authorWorks(decodeURIComponent('${encodeURIComponent(a.name)}'))">${txt(a.name)}</a>`).join('、')||'-'}</div>
       ${d.also&&d.also.length?`<div style="margin-top:8px" class="dim">共现标签：${d.also.map(x=>`<span class="tag" onclick="closeDetail();addTag('${x.b_ns}:${x.b_tag}')">${txt(x.b_tag)} ×${x.n}</span>`).join('')}</div>`:''}
     </div></div>`;
-  h += `<table><tr><th>站点</th><th>ID</th><th>标题</th><th>收藏</th><th>浏览</th><th>点赞</th><th>评论</th><th>评分</th><th>链接</th></tr>`;
+  h += `<table><tr><th>站点</th><th>ID</th><th>标题</th><th>收藏</th><th>浏览</th><th>点赞</th><th>赞率</th><th>评论</th><th>评分</th><th>链接</th></tr>`;
   for(const s of d.sites){
     h += `<tr><td>${s.site.toUpperCase()}</td><td>${s.site_id}</td><td class="ttl">${txt(s.title)}</td>
       <td class="num">${fmt(s.favs)}</td><td class="num">${fmt(s.views)}</td><td class="num">${fmt(s.likes)}</td>
+      <td class="num">${s.views>0 ? (s.likes/s.views*100).toFixed(2)+'%' : '-'}</td>
       <td class="num">${fmt(s.comments)}</td><td class="num">${s.rating?s.rating.toFixed(2):'-'}</td>
       <td><a href="${s.url}" target="_blank">打开</a></td></tr>`;
   }
@@ -406,6 +420,7 @@ function closeDetail(){ document.getElementById('modal').classList.remove('on');
 
 
 function txt(t){ return (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function rateTxt(r){ return (r.like_rate!=null) ? (r.like_rate*100).toFixed(2)+'%' : '-'; }
 
 function tagChips(tags){ return (tags||[]).map(t => `<span class="tag" onclick="addTag('${t.replace(/'/g,"")}')">${txt(t)}</span>`).join(''); }
 function addTag(t){ const el=$('#tg'); el.value = el.value ? el.value.split(',').filter(x=>x.trim()).concat([t]).join(',') : t; search(1); }
@@ -418,7 +433,7 @@ async function search(page){
   const p = new URLSearchParams({q:$('#q').value.trim(), tags:$('#tg').value.trim(), tag_mode:$('#tm').value,
     site:$('#st').value, sort:$('#so').value, dir:$('#dr').value, page:SP, size:50,
     pages_min:$('#pmin').value, pages_max:$('#pmax').value, rating_min:$('#rmin').value,
-    year_min:$('#ymin').value, year_max:$('#ymax').value});
+    year_min:$('#ymin').value, year_max:$('#ymax').value, min_views:$('#vmin').value});
   if(CUR_AUTHOR) p.set('author', CUR_AUTHOR);
   const d = await (await fetch('/api/search?'+p)).json();
   $('#info').textContent = `共 ${fmt(d.total)} 条`;
@@ -432,11 +447,12 @@ async function search(page){
     if(prev.classList.contains('grid')){
       const tbl = document.createElement('table'); tbl.id='rest'; prev.replaceWith(tbl);
     }
-    render(document.getElementById('rest'), ['#','','标题','站','页','年','收藏','浏览','赞','评分','热度分位','标签'], d.rows.map((r,i)=>[
+    render(document.getElementById('rest'), ['#','','标题','站','页','年','收藏','浏览','赞','点赞率','评分','热度分位','标签'], d.rows.map((r,i)=>[
       (d.page-1)*d.size+i+1, thumb(r),
       `<a class="ttl" href="javascript:void(0)" onclick="detail(${r.work_id})">${txt(r.title)}</a>`,
       r.n_sites>1?'<span class="hi">两站</span>':(r.eh_gid?'E-H':'JM'),
       r.pages, r.year||'', fmt(r.favs), fmt(r.views), fmt(r.likes),
+      rateTxt(r),
       r.rating?r.rating.toFixed(2):'', r.heat_pct?r.heat_pct.toFixed(1):'', tagChips(r.tags)]));
   }
   const pages = Math.max(1, Math.ceil(d.total/d.size));
@@ -446,11 +462,11 @@ async function search(page){
 }
 
 async function board(){
-  const p = new URLSearchParams({window:$('#bw').value, site:$('#bs').value, tag:$('#bt').value.trim(), top:50});
+  const p = new URLSearchParams({window:$('#bw').value, site:$('#bs').value, tag:$('#bt').value.trim(), top:50, sort:$('#bso').value});
   const d = await (await fetch('/api/leaderboard?'+p)).json();
-  render($('#restb'), ['#','','标题','站','收藏','浏览','赞','热度分位'], d.rows.map((r,i)=>[
+  render($('#restb'), ['#','','标题','站','收藏','浏览','赞','点赞率','热度分位'], d.rows.map((r,i)=>[
     i+1, thumb(r), `<a class="ttl" target="_blank" href="/api/work/${r.work_id}">${txt(r.title)}</a>`,
-    r.n_sites>1?'两站':(r.eh_gid?'E-H':'JM'), fmt(r.favs), fmt(r.views), fmt(r.likes),
+    r.n_sites>1?'两站':(r.eh_gid?'E-H':'JM'), fmt(r.favs), fmt(r.views), fmt(r.likes), rateTxt(r),
     r.heat_pct?r.heat_pct.toFixed(1):'']));
 }
 
