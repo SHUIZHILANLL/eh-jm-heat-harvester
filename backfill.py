@@ -162,7 +162,7 @@ def worker(port, jobs, ctr, rps, tag="", daily=False):
 
     for gid, tok in jobs:
         t = time.time()
-        status, favs = fetch_fav(s, f"{BASE}/g/{gid}/{tok}/", pr)
+        status, favs = fetch_fav(s, f"{BASE}/g/{gid}/{tok}/?nw=session", pr)
 
         if status == "restricted":
             print(f"[{port}{tag}] 451 地区受限，worker 退出", flush=True)
