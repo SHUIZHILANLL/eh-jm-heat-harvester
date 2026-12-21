@@ -351,6 +351,7 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#1c2
 评分≥ <input id="rmin" type="number" step="0.1" placeholder="如 4.5">
 年份 <input id="ymin" type="number" placeholder="2015"> – <input id="ymax" type="number" placeholder="2026">
 浏览≥ <input id="vmin" type="number" placeholder="1000">
+<button onclick="preset('hot')" title="只看两站都有的作品：E-H 评分≥4.5 且 JM 浏览≥1万">🔥 高分热作</button>
 <span class="dim" id="info"></span> <span id="achip"></span></div>
 <table id="rest"></table><div id="pg" class="bar"></div></div>
 
@@ -428,6 +429,7 @@ function addTag(t){ const el=$('#tg'); el.value = el.value ? el.value.split(',')
 function render(el, head, rows){ el.innerHTML = '<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>' +
   rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join(''); }
 
+function preset(k){ if(k==='hot'){ $('#rmin').value=4.5; $('#vmin').value=10000; $('#so').value='heat'; $('#st').value='both'; } search(1); }
 async function search(page){
   SP = page||1;
   const p = new URLSearchParams({q:$('#q').value.trim(), tags:$('#tg').value.trim(), tag_mode:$('#tm').value,

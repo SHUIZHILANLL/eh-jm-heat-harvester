@@ -12,6 +12,7 @@ favcount 多端口并行回填器（带实时进度）
 """
 import argparse
 import os
+import re
 import sqlite3
 import sys
 import threading
@@ -123,6 +124,8 @@ def fetch_fav(s, url, pr, max_bytes=262144):
         with s.get(url, proxies=pr, timeout=30, stream=True) as r:
             if r.status_code == 451:
                 return "restricted", None
+            if r.status_code == 404:
+                return "gone", None
             if r.status_code in (429, 509):
                 return "rate", None
             buf = b""
@@ -141,7 +144,16 @@ def fetch_fav(s, url, pr, max_bytes=262144):
     if EXCESS_RE.search(txt):
         return "rate", None
     m = FAV_RE.search(txt)
-    return ("ok", int(m.group(1).replace(",", ""))) if m else ("ok", None)
+    if m:
+        return "ok", int(m.group(1).replace(",", ""))
+    # 0/1 等少量收藏在页面上显示为单词：Never=0, Once=1, Twice=2 ...
+    mw = re.search(r'id="favcount"[^>]*>\s*([A-Za-z]+)\s*<', txt)
+    if mw:
+        words = {"never": 0, "once": 1, "twice": 2, "thrice": 3}
+        w = mw.group(1).lower()
+        if w in words:
+            return "ok", words[w]
+    return "ok", None
 
 
 def worker(port, jobs, ctr, rps, tag="", daily=False):
@@ -167,6 +179,12 @@ def worker(port, jobs, ctr, rps, tag="", daily=False):
         if status == "restricted":
             print(f"[{port}{tag}] 451 地区受限，worker 退出", flush=True)
             return
+        if status == "gone":
+            # 404：画廊已删除/不可用 → 标记已处理，不再反复重试
+            con.execute("UPDATE gallery SET detail_ts=? WHERE gid=?", (int(time.time()), gid))
+            con.commit()
+            ctr.add(port, True)
+            continue
         if status == "banned":
             _mark_ban()
             print(f"[{port}{tag}] BANNED，worker 退出（本轮累计封禁 {BANS['n']}）", flush=True)
