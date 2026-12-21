@@ -49,14 +49,14 @@ LANES = {
     "eh_list": {
         "cmd": [PY, "-u", "eh_crawler.py", "--pages", "20000", "--max-detail", "0",
                 "--rps", "0.6", "--anon",
-                "--static-ports", "7893,7910", "--top", "1"],
+                "--static-ports", "7921,7922", "--top", "1"],
         "log": "logs/lane-list.log",
         "desc": "E-H 列表（游标翻页）",
     },
     "eh_fav": {
         "cmd": [PY, "-u", "backfill.py",
-                "--ports", "7893,7910",
-                "--threads", "3", "--rps", "1.5"],
+                "--ports", "7921,7922",
+                "--threads", "2", "--rps", "1.0"],
         "log": "logs/lane-fav.log",
         "desc": "E-H 收藏数（favcount）",
     },
@@ -70,7 +70,7 @@ LANES = {
 
 STALL_MINUTES = 20          # 游标多久不动判定卡死
 START_COOLDOWN = 300         # 同一通道两次重启的最小间隔（秒）
-PROBE_PORTS = [7892, 7893, 7894, 7898, 7903, 7905,
+PROBE_PORTS = [7921, 7922, 7892, 7893, 7894, 7898, 7903, 7905,
                7906, 7908, 7909, 7910, 7911, 7912]
 
 
