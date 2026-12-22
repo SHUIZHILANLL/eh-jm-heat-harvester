@@ -11,7 +11,7 @@
 > 这里不是「拿去就用的爬虫工具」，而是一份**可以照着学、跟着踩的工程笔记**：
 > 每个设计决定背后都有实测数据，每个坑都写了怎么发现的、为什么这么修。
 
-**数据是副产物** —— 837k 行的数据集放在 [Releases](https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases)，
+**数据是副产物** —— 867k 行的数据集放在 [Releases](https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases)，
 字段说明见 [docs/DATA.md](docs/DATA.md)，但本仓库的主线是**爬虫本身**。
 
 ---
@@ -115,9 +115,9 @@ python backfill.py --ports 7890 --threads 2 --rps 1.2
 
 | 数据集 | 行数 | 看什么 |
 |---|---|---|
-| `eh_gallery.csv` | 544,111 | E-H 画廊：标题/标签/评分/收藏数/页数/热度 |
+| `eh_gallery.csv` | 575,011 | E-H 画廊：标题/标签/评分/收藏数/页数/热度 |
 | `jm_album.csv` | 292,458 | JM 专辑：标题/作者/标签/浏览/点赞/评论/热度 |
-| `eh_tags.csv` / `jm_tags.csv` | 53,679 / 69,641 | 标签聚合（中文统一） |
+| `eh_tags.csv` / `jm_tags.csv` | 54,034 / 69,641 | 标签聚合（中文统一） |
 
 下载 → **[Releases](https://github.com/SHUIZHILANLL/eh-jm-heat-harvester/releases)** ·
 字段字典 → **[docs/DATA.md](docs/DATA.md)** · 仓库内 `data/` 有 300 行样本。

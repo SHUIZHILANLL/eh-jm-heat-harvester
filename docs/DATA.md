@@ -14,7 +14,7 @@
 
 | 附件 | 解压后 | 大小 | 说明 |
 |---|---|---|---|
-| `eh_gallery.csv.gz` | `eh_gallery.csv` | 70 MB → 226 MB | E-H 画廊全明细，一行一个画廊 |
+| `eh_gallery.csv.gz` | `eh_gallery.csv` | 74 MB → 238 MB | E-H 画廊全明细，一行一个画廊 |
 | `jm_album.csv.gz` | `jm_album.csv` | 27 MB → 83 MB | JM 专辑全明细，一行一个专辑 |
 | `eh_tags.csv.gz` | `eh_tags.csv` | 1.1 MB | E-H 标签统计（50,712 个） |
 | `jm_tags.csv.gz` | `jm_tags.csv` | 1.1 MB | JM 标签统计（63,423 个） |
@@ -34,7 +34,7 @@ gzip -d *.gz                 # macOS / Linux / Git Bash
 
 ```json
 {
-  "ehentai": { "galleries": 545036, "with_favcount": 415099, "tags": 53679 },
+  "ehentai": { "galleries": 575011, "with_favcount": 426254, "tags": 54034 },
   "jmcomic": { "albums": 292458, "with_detail": 291970, "tags": 69641 }
 }
 ```

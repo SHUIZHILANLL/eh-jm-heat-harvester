@@ -49,13 +49,13 @@ LANES = {
     "eh_list": {
         "cmd": [PY, "-u", "eh_crawler.py", "--pages", "20000", "--max-detail", "0",
                 "--rps", "0.6", "--anon",
-                "--static-ports", "7921,7922", "--top", "1"],
+                "--static-ports", "7905,7906,7909,7911", "--top", "1"],
         "log": "logs/lane-list.log",
         "desc": "E-H 列表（游标翻页）",
     },
     "eh_fav": {
         "cmd": [PY, "-u", "backfill.py",
-                "--ports", "7921,7922",
+                "--ports", "7905,7906,7909,7911",
                 "--threads", "2", "--rps", "1.0"],
         "log": "logs/lane-fav.log",
         "desc": "E-H 收藏数（favcount）",
