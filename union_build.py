@@ -369,6 +369,13 @@ def main():
         WHERE ws.work_id = work.work_id)
     """)
     st.execute("UPDATE work SET heat = COALESCE(heat, 0) * (1 + 0.1 * (n_sites - 1))")
+    # ---------- 收藏(E-H)/点赞(JM) 综合分位 ----------
+    try:
+        from add_like_pct import compute as _compute_like_pct
+        _compute_like_pct(st)
+        print("  like_pct / likes_all 已计算", flush=True)
+    except Exception as ex:
+        print("  like_pct 计算失败:", ex)
     # 语言：E-H language tag / JM 中文推断
     st.execute("""UPDATE work SET lang = (
         SELECT wt.tag FROM work_tag wt WHERE wt.work_id=work.work_id

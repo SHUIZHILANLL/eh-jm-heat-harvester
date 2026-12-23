@@ -25,7 +25,8 @@ RATE_SEL = "CASE WHEN w.views > 0 AND w.likes <= w.views THEN ROUND(CAST(w.likes
 SORTS = {"heat": "w.heat_pct", "favs": "w.favs", "views": "w.views",
          "likes": "w.likes", "comments": "w.comments", "rating": "w.rating",
          "bayes": "w.bayes", "pages": "w.pages", "year": "w.year",
-         "posted": "w.posted", "like_rate": RATE_EXPR}
+         "posted": "w.posted", "like_rate": RATE_EXPR,
+         "like_pct": "w.like_pct", "likes_all": "w.likes_all"}
 
 
 def conn():
@@ -118,8 +119,8 @@ def api_search(p):
     rows = qall(f"""SELECT w.work_id, w.title, w.title_eh, w.title_jm, w.pages, w.year,
                            w.posted, w.eh_gid, w.jm_id, w.cover, w.n_sites, w.n_tags,
                            w.favs, w.views, w.likes, w.comments, w.rating, w.bayes,
-                           w.heat, w.heat_pct, w.lang, {RATE_SEL}
-                    FROM work w {w} ORDER BY {sort} {direction} LIMIT ? OFFSET ?""",
+                           w.heat, w.heat_pct, w.lang, w.likes_all, w.like_pct, {RATE_SEL}
+                    FROM work w {w} ORDER BY {sort} {direction}, w.likes_all DESC LIMIT ? OFFSET ?""",
                 tuple(args) + (size, (page - 1) * size))
     total = q1(f"SELECT COUNT(*) n FROM work w {w}", tuple(args)).get("n", 0)
     for r in rows:
@@ -183,8 +184,8 @@ def api_leaderboard(p):
         where.append("w.views >= ?"); args.append(1000)
     w = ("WHERE " + " AND ".join(where)) if where else ""
     rows = qall(f"""SELECT w.work_id,w.title,w.title_eh,w.title_jm,w.pages,w.year,w.eh_gid,w.jm_id,
-                    w.cover,w.n_sites,w.favs,w.views,w.likes,w.rating,w.heat,w.heat_pct, {RATE_SEL}
-                    FROM work w {w} ORDER BY {sort} DESC LIMIT ?""", tuple(args) + (top,))
+                    w.cover,w.n_sites,w.favs,w.views,w.likes,w.rating,w.heat,w.heat_pct,w.likes_all,w.like_pct, {RATE_SEL}
+                    FROM work w {w} ORDER BY {sort} DESC, w.likes_all DESC LIMIT ?""", tuple(args) + (top,))
     return {"rows": rows, "window": window, "site": site, "tag": tag}
 
 
@@ -344,7 +345,7 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#1c2
 <select id="tm"><option value="and">标签 AND</option><option value="or">标签 OR</option></select>
 <select id="st"><option value="both">两站</option><option value="eh">仅 E-H</option><option value="jm">仅 JM</option></select>
 <select id="so"><option value="heat">按热度分位</option><option value="favs">按收藏</option><option value="views">按浏览</option>
-<option value="likes">按点赞</option><option value="like_rate">按点赞率（赞/浏览）</option><option value="bayes">按贝叶斯评分</option><option value="pages">按页数</option><option value="year">按年份</option></select>
+<option value="likes">按点赞</option><option value="like_rate">按点赞率（赞/浏览）</option><option value="like_pct">按赞藏综合分位</option><option value="likes_all">按赞藏总数</option><option value="bayes">按贝叶斯评分</option><option value="pages">按页数</option><option value="year">按年份</option></select>
 <select id="dr"><option value="desc">↓ 降序</option><option value="asc">↑ 升序</option></select>
 <button onclick="search(1)">搜索</button><button id="vw" onclick="toggleView()">卡片视图</button></div>
 <div class="bar">页数 <input id="pmin" type="number" placeholder="min"> – <input id="pmax" type="number" placeholder="max">
@@ -358,7 +359,7 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#1c2
 <div class="panel" id="p-b">
 <div class="bar"><select id="bw"><option value="all">总榜</option><option value="year">年榜</option><option value="month">月榜</option><option value="week">周榜</option></select>
 <select id="bs"><option value="both">两站</option><option value="eh">仅 E-H</option><option value="jm">仅 JM</option></select>
-<select id="bso"><option value="heat">按热度分位</option><option value="like_rate">按点赞率</option><option value="likes">按点赞</option><option value="views">按浏览</option></select>
+<select id="bso"><option value="heat">按热度分位</option><option value="like_pct">按赞藏综合分位</option><option value="like_rate">按点赞率</option><option value="likes">按点赞</option><option value="views">按浏览</option></select>
 <input id="bt" placeholder="按标签切分，如 female:big breasts 或 純愛" style="min-width:220px">
 <button onclick="board()">查看</button></div><table id="restb"></table></div>
 
@@ -449,12 +450,12 @@ async function search(page){
     if(prev.classList.contains('grid')){
       const tbl = document.createElement('table'); tbl.id='rest'; prev.replaceWith(tbl);
     }
-    render(document.getElementById('rest'), ['#','','标题','站','页','年','收藏','浏览','赞','点赞率','评分','热度分位','标签'], d.rows.map((r,i)=>[
+    render(document.getElementById('rest'), ['#','','标题','站','页','年','收藏','浏览','赞','赞藏合计','点赞率','赞藏分位','评分','热度分位','标签'], d.rows.map((r,i)=>[
       (d.page-1)*d.size+i+1, thumb(r),
       `<a class="ttl" href="javascript:void(0)" onclick="detail(${r.work_id})">${txt(r.title)}</a>`,
       r.n_sites>1?'<span class="hi">两站</span>':(r.eh_gid?'E-H':'JM'),
-      r.pages, r.year||'', fmt(r.favs), fmt(r.views), fmt(r.likes),
-      rateTxt(r),
+      r.pages, r.year||'', fmt(r.favs), fmt(r.views), fmt(r.likes), fmt(r.likes_all),
+      rateTxt(r), r.like_pct?r.like_pct.toFixed(1):'',
       r.rating?r.rating.toFixed(2):'', r.heat_pct?r.heat_pct.toFixed(1):'', tagChips(r.tags)]));
   }
   const pages = Math.max(1, Math.ceil(d.total/d.size));
@@ -466,10 +467,10 @@ async function search(page){
 async function board(){
   const p = new URLSearchParams({window:$('#bw').value, site:$('#bs').value, tag:$('#bt').value.trim(), top:50, sort:$('#bso').value});
   const d = await (await fetch('/api/leaderboard?'+p)).json();
-  render($('#restb'), ['#','','标题','站','收藏','浏览','赞','点赞率','热度分位'], d.rows.map((r,i)=>[
+  render($('#restb'), ['#','','标题','站','收藏','浏览','赞','点赞率','赞藏分位','热度分位'], d.rows.map((r,i)=>[
     i+1, thumb(r), `<a class="ttl" target="_blank" href="/api/work/${r.work_id}">${txt(r.title)}</a>`,
     r.n_sites>1?'两站':(r.eh_gid?'E-H':'JM'), fmt(r.favs), fmt(r.views), fmt(r.likes), rateTxt(r),
-    r.heat_pct?r.heat_pct.toFixed(1):'']));
+    r.like_pct?r.like_pct.toFixed(1):'', r.heat_pct?r.heat_pct.toFixed(1):'']));
 }
 
 async function tags(page){
